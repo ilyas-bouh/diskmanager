@@ -1,0 +1,122 @@
+/*
+ * Design tokens for both themes. Palettes are lifted from the two references in
+ * assets/theme-inspiration/: dark = near-black cards over an amber glow with
+ * green/yellow data accents; light = airy white cards on a cool grey backdrop
+ * with an indigo primary, orange secondary and pastel KPI tints.
+ * Components only ever use these variables, never raw colours.
+ */
+
+:root {
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* ---------- Dark: "Costs" reference ---------- */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0e0e0e;
+  --bg-glow: radial-gradient(1200px 700px at 100% -10%, rgba(196, 147, 18, 0.32), rgba(64, 39, 9, 0.18) 45%, transparent 70%),
+    radial-gradient(900px 600px at 90% 110%, rgba(196, 147, 18, 0.12), transparent 60%);
+  --sidebar: rgba(5, 5, 5, 0.72);
+  --surface: #050505;
+  --surface-2: #111110;
+  --surface-3: #1c1814; /* warm table header from the reference */
+  --surface-hover: #181614;
+  --border: #2a2622;
+  --border-strong: #3b352e;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+
+  --text: #f5f4f2;
+  --text-muted: #a39e96;
+  --text-faint: #6d675f;
+
+  --accent: #22c38e; /* "Actual" series */
+  --accent-contrast: #04140e;
+  --accent-soft: rgba(34, 195, 142, 0.14);
+  --accent-2: #f8d04e; /* "Goal" line + active tab underline */
+  --accent-2-soft: rgba(248, 208, 78, 0.14);
+  --danger: #e0457b; /* the down-arrow in the tooltip */
+  --danger-soft: rgba(224, 69, 123, 0.14);
+  --warn: #f2a93b;
+  --warn-soft: rgba(242, 169, 59, 0.14);
+  --info: #6aa8ff;
+
+  --popover-bg: #fbfbfb;
+  --popover-text: #111;
+
+  --tint-a: linear-gradient(160deg, rgba(34, 195, 142, 0.12), rgba(34, 195, 142, 0.02));
+  --tint-b: linear-gradient(160deg, rgba(248, 208, 78, 0.12), rgba(248, 208, 78, 0.02));
+  --tint-c: linear-gradient(160deg, rgba(242, 169, 59, 0.12), rgba(242, 169, 59, 0.02));
+  --tint-d: linear-gradient(160deg, rgba(224, 69, 123, 0.12), rgba(224, 69, 123, 0.02));
+
+  /* Treemap folder tiles: muted, warm-leaning so labels stay legible. */
+  --tm-0: #178a65;
+  --tm-1: #a8861f;
+  --tm-2: #2c6e5b;
+  --tm-3: #9a5a22;
+  --tm-4: #2a5f7a;
+  --tm-5: #7d6a2d;
+  --tm-6: #1f7a70;
+  --tm-7: #8d4a5f;
+  --tm-file: #2b2824;
+  --tm-muted: #171615;
+  --tm-text: #f7f5f0;
+}
+
+/* ---------- Light: "Analytics dashboard" reference ---------- */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #dee1e7;
+  --bg-glow: none;
+  --sidebar: #fafbff;
+  --surface: #ffffff;
+  --surface-2: #f7f8fc;
+  --surface-3: #f2f3f8;
+  --surface-hover: #f4f2ff;
+  --border: #eceef4;
+  --border-strong: #dcdfe8;
+  --shadow: 0 18px 50px rgba(37, 39, 74, 0.08);
+
+  --text: #1b1b2f;
+  --text-muted: #80869a;
+  --text-faint: #aab0c0;
+
+  --accent: #4f3cc9; /* active nav + brand */
+  --accent-contrast: #ffffff;
+  --accent-soft: #efecff;
+  --accent-2: #f5a25d; /* orange ring / bars */
+  --accent-2-soft: #fff2e6;
+  --danger: #ef5d5d;
+  --danger-soft: #ffeeef;
+  --warn: #f0a340;
+  --warn-soft: #fff5e6;
+  --info: #4f8ef7;
+
+  --popover-bg: #1b1b2f;
+  --popover-text: #fff;
+
+  /* Pastel KPI cards from the reference header row. */
+  --tint-a: #effcfa;
+  --tint-b: #ffeff0;
+  --tint-c: #f3ebff;
+  --tint-d: #fdf2ee;
+
+  --tm-0: #5b48d6;
+  --tm-1: #f29a4e;
+  --tm-2: #2eb79a;
+  --tm-3: #e8678a;
+  --tm-4: #8a74f0;
+  --tm-5: #e9b23f;
+  --tm-6: #4f9de8;
+  --tm-7: #b26ce8;
+  --tm-file: #c9cddb;
+  --tm-muted: #eceef4;
+  --tm-text: #ffffff;
+}

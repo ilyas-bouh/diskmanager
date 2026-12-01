@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DiskManager — Developer Notes</title>
+<style>
+  :root {
+    --bg: #0e0e0e; --surface: #141312; --surface-2: #1c1814; --border: #2e2924;
+    --text: #f2f1ee; --muted: #a39e96; --faint: #6d675f;
+    --green: #22c38e; --yellow: #f8d04e; --pink: #e0457b; --orange: #f2a93b; --blue: #6aa8ff;
+    --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 15px/1.65 "Segoe UI", system-ui, sans-serif; color: var(--text);
+    background: var(--bg) radial-gradient(1100px 600px at 100% -10%, rgba(196,147,18,.22), transparent 65%) fixed;
+  }
+  .layout { display: grid; grid-template-columns: 270px 1fr; max-width: 1400px; margin: 0 auto; }
+  nav.toc { position: sticky; top: 0; height: 100vh; overflow: auto; padding: 28px 18px; border-right: 1px solid var(--border); }
+  nav.toc h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 12px; }
+  nav.toc a { display: block; padding: 4px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 14px; }
+  nav.toc a:hover { background: var(--surface-2); color: var(--text); }
+  nav.toc a.sub { padding-left: 24px; font-size: 13px; }
+  main { padding: 36px 48px 120px; min-width: 0; }
+  h1 { font-size: 34px; margin: 0 0 6px; letter-spacing: -.02em; }
+  h2 { font-size: 24px; margin: 56px 0 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  h3 { font-size: 18px; margin: 30px 0 10px; color: var(--yellow); }
+  h4 { font-size: 15px; margin: 20px 0 6px; }
+  p, li { color: #dcd9d3; }
+  .lede { font-size: 17px; color: var(--muted); max-width: 820px; }
+  a { color: var(--green); }
+  code, pre { font-family: var(--mono); font-size: 13px; }
+  :not(pre) > code { background: var(--surface-2); border: 1px solid var(--border); padding: 1px 6px; border-radius: 5px; color: #f1e3b4; }
+  pre { background: #090909; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; overflow: auto; line-height: 1.5; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 13px; }
+  td code { white-space: nowrap; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 22px; margin: 16px 0; }
+  .callout { border-left: 3px solid var(--yellow); background: rgba(248,208,78,.06); padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 16px 0; }
+  .callout.warn { border-color: var(--pink); background: rgba(224,69,123,.07); }
+  .callout.ok { border-color: var(--green); background: rgba(34,195,142,.07); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .pill { display: inline-block; padding: 0 8px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+  .safe { background: rgba(34,195,142,.15); color: var(--green); }
+  .moderate { background: rgba(242,169,59,.15); color: var(--orange); }
+  .expert { background: rgba(224,69,123,.15); color: var(--pink); }
+  figure { margin: 18px 0 28px; }
+  figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; text-align: center; }
+  .diagram { background: #0a0a0a; border: 1px solid var(--border); border-radius: 12px; padding: 12px; overflow-x: auto; }
+  .diagram svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+
+  /* Diagram styling shared by every inline SVG. */
+  svg text { font-family: "Segoe UI", system-ui, sans-serif; fill: #e9e6e0; font-size: 12px; }
+  svg .t-muted { fill: #a39e96; font-size: 11px; }
+  svg .t-title { font-weight: 700; font-size: 13px; }
+  svg .t-mono { font-family: Consolas, monospace; font-size: 11px; }
+  svg .box { fill: #161513; stroke: #3b352e; stroke-width: 1.2; rx: 8; }
+  svg .box-fe { fill: rgba(106,168,255,.08); stroke: #6aa8ff; }
+  svg .box-be { fill: rgba(34,195,142,.08); stroke: #22c38e; }
+  svg .box-os { fill: rgba(248,208,78,.07); stroke: #f8d04e; }
+  svg .group { fill: none; stroke: #3b352e; stroke-dasharray: 6 5; rx: 14; }
+  svg .life { stroke: #3b352e; stroke-dasharray: 4 5; }
+  svg .act { fill: #24211d; stroke: #4a433a; }
+  svg .msg { stroke: #e9e6e0; stroke-width: 1.3; fill: none; }
+  svg .ret { stroke: #8f897f; stroke-width: 1.2; stroke-dasharray: 5 4; fill: none; }
+  svg .evt { stroke: #22c38e; stroke-width: 1.4; fill: none; }
+  svg .loop { fill: rgba(248,208,78,.04); stroke: #f8d04e; stroke-dasharray: 3 3; }
+  svg .edge { stroke: #8f897f; stroke-width: 1.3; fill: none; }
+  svg .sep { stroke: #3b352e; }
+</style>
+</head>
+<body>
+<!-- Shared arrowheads, referenced by every diagram below. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e9e6e0"/></marker>
+    <marker id="arr-ret" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#8f897f" stroke-width="1.5"/></marker>
+    <marker id="arr-evt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#22c38e"/></marker>
+    <marker id="diamond" viewBox="0 0 12 12" refX="1" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M1,6 L6,1 L11,6 L6,11 z" fill="#8f897f"/></marker>
+    <marker id="tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M1,1 L11,6 L1,11 z" fill="#0a0a0a" stroke="#8f897f"/></marker>
+  </defs>
+</svg>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Contents</h2>
+  <a href="#overview">1. Overview</a>
+  <a href="#setup">2. Setup &amp; workflow</a>
+  <a href="#architecture">3. Architecture</a>
+  <a href="#layout">4. Repository map</a>
+  <a href="#backend">5. Rust backend</a>
+  <a class="sub" href="#be-tree">Tree scanner</a>
+  <a class="sub" href="#be-query">Tree queries</a>
+  <a class="sub" href="#be-rules">Clean rules</a>
+  <a class="sub" href="#be-discover">Discovery</a>
+  <a class="sub" href="#be-safety">Safety guard</a>
+  <a class="sub" href="#be-delete">Deletion</a>
+  <a class="sub" href="#be-platform">Platform layer</a>
+  <a class="sub" href="#be-infra">State, pool, progress, errors</a>
+  <a href="#model">6. Data model (class diagram)</a>
+  <a href="#ipc">7. Commands &amp; events</a>
+  <a href="#flows">8. Sequence diagrams</a>
+  <a class="sub" href="#seq-tree">Tree scan</a>
+  <a class="sub" href="#seq-clean">Clean scan &amp; clean</a>
+  <a class="sub" href="#seq-elevate">Elevation</a>
+  <a href="#frontend">9. Frontend</a>
+  <a href="#platform">10. Platform workarounds</a>
+  <a href="#perf">11. Performance</a>
+  <a href="#decisions">12. Decisions &amp; trade-offs</a>
+  <a href="#recipes">13. Maintenance recipes</a>
+  <a href="#testing">14. Testing</a>
+  <a href="#trouble">15. Troubleshooting</a>
+</nav>
+
+<main>
+<h1>DiskManager — Developer Notes</h1>
+<p class="lede">A guided tour of the codebase: what each module does, why it is built that way, and how to change it safely. Read sections 3, 5 and 8 first, then use the rest as a reference.</p>
+
+<!-- ============================================================ -->
+<h2 id="overview">1. Overview</h2>
+<p>DiskManager is a Tauri 2 desktop app with two features:</p>
+<div class="grid2">
+  <div class="card"><h4>Disk tree</h4><p>Walks a drive or folder in parallel and builds an in-memory size tree. The UI browses it one folder at a time through a treemap and a sortable table, with search, file-type stats and a list of unreadable paths.</p></div>
+  <div class="card"><h4>Cleaner</h4><p>Evaluates a catalogue of rules (temp, caches, logs, dumps, update caches, package caches, recycle bin, project build output) into concrete file lists, shows totals per rule, and deletes the selected ones with a dry run, a safety guard and a per-file failure report.</p></div>
+</div>
+<p>Design goals, in priority order:</p>
+<ol>
+  <li><b>Never delete the wrong thing.</b> Allow-listed locations, a guard re-checked on every file at delete time, explicit opt-in for anything risky.</li>
+  <li><b>Never freeze.</b> All filesystem work runs off the main thread, and progress streams as throttled events.</li>
+  <li><b>Scale to whole drives.</b> Millions of entries in a compact arena, sent to the UI in small pieces on demand.</li>
+  <li><b>Small and boring to maintain.</b> No frontend framework, a handful of crates, rules declared as data.</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="setup">2. Setup &amp; workflow</h2>
+<table>
+  <tr><th>Need</th><th>Why</th></tr>
+  <tr><td>Rust stable, <code>x86_64-pc-windows-msvc</code></td><td>Backend. Installed with rustup.</td></tr>
+  <tr><td>VS 2022 Build Tools: <i>Desktop development with C++</i></td><td>The MSVC target links with <code>link.exe</code> and needs the Windows SDK import libraries (<code>kernel32.lib</code>, <code>shell32.lib</code>, …) and <code>rc.exe</code> for icons and the manifest. No C++ is written.</td></tr>
+  <tr><td>Node.js ≥ 20</td><td>Vite dev server, TypeScript, Tauri CLI.</td></tr>
+  <tr><td>WebView2 runtime</td><td>Ships with current Windows; the installer bootstraps it otherwise.</td></tr>
+</table>
+<pre>npm install
+npm run tauri dev          # Vite on :1420 + debug Rust build, hot reload for the frontend
+npm run typecheck          # strict tsc
+cd src-tauri; cargo test   # backend unit tests
+npm run tauri build        # release build + NSIS/MSI installers</pre>
+<div class="callout">Changing Rust code during <code>tauri dev</code> triggers a rebuild and restart of the window. Changing TypeScript/CSS hot-reloads without a restart.</div>
+
+<!-- ============================================================ -->
+<h2 id="architecture">3. Architecture</h2>
+<p>Two processes talk over Tauri's IPC: the WebView runs the TypeScript UI, and the Rust core owns all filesystem access. The UI never sees raw paths it didn't ask for, and never receives a whole tree.</p>
+
+<figure>
+<div class="diagram">
+<svg viewBox="0 0 980 520" width="980">
+  <!-- Frontend group -->
+  <rect class="group" x="14" y="14" width="300" height="490"/>
+  <text x="30" y="40" class="t-title">WebView · TypeScript</text>
+  <rect class="box box-fe" x="40" y="60" width="250" height="44"/><text x="56" y="80" class="t-title">main.ts</text><text x="56" y="96" class="t-muted">boot, nav, theme, session badge</text>
+  <rect class="box box-fe" x="40" y="128" width="250" height="44"/><text x="56" y="148" class="t-title">VisualizerView</text><text x="56" y="164" class="t-muted">views/visualizer.ts</text>
+  <rect class="box box-fe" x="40" y="186" width="250" height="44"/><text x="56" y="206" class="t-title">CleanerView</text><text x="56" y="222" class="t-muted">views/cleaner.ts</text>
+  <rect class="box box-fe" x="40" y="254" width="118" height="44"/><text x="52" y="274" class="t-title">Treemap</text><text x="52" y="290" class="t-muted">squarify()</text>
+  <rect class="box box-fe" x="172" y="254" width="118" height="44"/><text x="184" y="274" class="t-title">dialog / toast</text><text x="184" y="290" class="t-muted">components/</text>
+  <rect class="box box-fe" x="40" y="330" width="250" height="44"/><text x="56" y="350" class="t-title">api.ts</text><text x="56" y="366" class="t-muted">typed invoke() + listen()</text>
+  <rect class="box box-fe" x="40" y="398" width="250" height="44"/><text x="56" y="418" class="t-title">theme.css / app.css</text><text x="56" y="434" class="t-muted">tokens per data-theme</text>
+  <line class="edge" x1="165" y1="104" x2="165" y2="128" marker-end="url(#arr)"/>
+  <line class="edge" x1="99" y1="172" x2="99" y2="254" marker-end="url(#arr)"/>
+  <line class="edge" x1="231" y1="230" x2="231" y2="254" marker-end="url(#arr)"/>
+  <line class="edge" x1="290" y1="150" x2="300" y2="150"/><line class="edge" x1="300" y1="150" x2="300" y2="352"/><line class="edge" x1="300" y1="208" x2="290" y2="208"/><line class="edge" x1="300" y1="352" x2="290" y2="352" marker-end="url(#arr)"/>
+
+  <!-- IPC -->
+  <line class="msg" x1="290" y1="340" x2="380" y2="340" marker-end="url(#arr)"/><text x="300" y="332" class="t-muted">invoke</text>
+  <line class="evt" x1="380" y1="364" x2="290" y2="364" marker-end="url(#arr-evt)"/><text x="300" y="382" class="t-muted">emit (events)</text>
+
+  <!-- Backend group -->
+  <rect class="group" x="380" y="14" width="400" height="490"/>
+  <text x="396" y="40" class="t-title">Rust core · src-tauri</text>
+  <rect class="box box-be" x="400" y="320" width="360" height="56"/><text x="416" y="342" class="t-title">commands.rs</text><text x="416" y="360" class="t-muted">thin async handlers · spawn_blocking for heavy reads</text>
+  <rect class="box box-be" x="400" y="60" width="170" height="70"/><text x="414" y="82" class="t-title">scan/</text><text x="414" y="100" class="t-muted">tree.rs  build_tree()</text><text x="414" y="116" class="t-muted">query.rs list/search/ext</text>
+  <rect class="box box-be" x="590" y="60" width="170" height="100"/><text x="604" y="82" class="t-title">clean/</text><text x="604" y="100" class="t-muted">rules.rs   catalogue</text><text x="604" y="116" class="t-muted">discover.rs targets</text><text x="604" y="132" class="t-muted">safety.rs  Guard</text><text x="604" y="148" class="t-muted">delete.rs  run_target()</text>
+  <rect class="box box-be" x="400" y="160" width="170" height="44"/><text x="414" y="180" class="t-title">walk.rs</text><text x="414" y="196" class="t-muted">shared rayon I/O pool</text>
+  <rect class="box box-be" x="590" y="190" width="170" height="44"/><text x="604" y="210" class="t-title">platform.rs</text><text x="604" y="226" class="t-muted">UAC, drives, recycle bin</text>
+  <rect class="box box-be" x="400" y="240" width="170" height="54"/><text x="414" y="260" class="t-title">state.rs</text><text x="414" y="276" class="t-muted">trees, clean scans, jobs</text><text x="414" y="290" class="t-muted">(Arc, keyed by id)</text>
+  <rect class="box box-be" x="590" y="254" width="170" height="40"/><text x="604" y="272" class="t-title">progress.rs · error.rs</text><text x="604" y="287" class="t-muted">Throttle, events, AppError</text>
+  <rect class="box box-be" x="400" y="410" width="360" height="72"/><text x="416" y="432" class="t-title">build.rs + windows/app.manifest.in</text><text x="416" y="450" class="t-muted">embeds manifest into every artifact (incl. tests)</text><text x="416" y="466" class="t-muted">DISKMANAGER_REQUIRE_ADMIN=1 → requireAdministrator</text>
+  <line class="edge" x1="485" y1="320" x2="485" y2="294" marker-end="url(#arr)"/>
+  <line class="edge" x1="530" y1="320" x2="530" y2="130" marker-end="url(#arr)"/>
+  <line class="edge" x1="675" y1="320" x2="675" y2="294" /><line class="edge" x1="740" y1="320" x2="740" y2="160" marker-end="url(#arr)"/>
+  <line class="edge" x1="700" y1="320" x2="700" y2="234" marker-end="url(#arr)"/>
+  <line class="edge" x1="440" y1="130" x2="440" y2="160" marker-end="url(#arr)"/>
+  <line class="edge" x1="590" y1="140" x2="570" y2="182" marker-end="url(#arr)"/>
+
+  <!-- OS group -->
+  <rect class="group" x="820" y="14" width="146" height="490"/>
+  <text x="834" y="40" class="t-title">Windows</text>
+  <rect class="box box-os" x="834" y="70" width="118" height="60"/><text x="846" y="94" class="t-title">NTFS / FS</text><text x="846" y="112" class="t-muted">read_dir, delete</text>
+  <rect class="box box-os" x="834" y="190" width="118" height="60"/><text x="846" y="214" class="t-title">Shell / UAC</text><text x="846" y="232" class="t-muted">runas, SHEmpty…</text>
+  <rect class="box box-os" x="834" y="300" width="118" height="60"/><text x="846" y="324" class="t-title">Token API</text><text x="846" y="342" class="t-muted">TokenElevation</text>
+  <line class="edge" x1="760" y1="100" x2="834" y2="100" marker-end="url(#arr)"/>
+  <line class="edge" x1="760" y1="212" x2="834" y2="220" marker-end="url(#arr)"/>
+  <line class="edge" x1="760" y1="225" x2="834" y2="330" marker-end="url(#arr)"/>
+</svg>
+</div>
+<figcaption>Figure 1 — Component diagram. Blue: WebView, green: Rust core, yellow: OS services.</figcaption>
+</figure>
+
+<h3>Key ideas</h3>
+<ul>
+  <li><b>Jobs, not calls.</b> A scan command returns a job id immediately. The work runs on its own OS thread, and results arrive as events (<code>tree:progress</code> … <code>tree:done</code>).</li>
+  <li><b>Server-side state.</b> Finished trees and clean findings live in <code>AppState</code> behind <code>Arc</code>. The UI holds only ids and pulls small views (<code>tree_list</code>, <code>tree_search</code>).</li>
+  <li><b>Preview = what gets deleted.</b> <code>run_clean</code> operates on the stored findings of a specific scan id, never on a fresh walk, so the user deletes exactly what they reviewed.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="layout">4. Repository map</h2>
+<table>
+  <tr><th>Path</th><th>Role</th></tr>
+  <tr><td><code>index.html</code></td><td>Static shell: sidebar, topbar, <code>#views</code> mount point.</td></tr>
+  <tr><td><code>src/main.ts</code></td><td>Boot: theme, <code>app_info</code>, creates both views, navigation.</td></tr>
+  <tr><td><code>src/api.ts</code></td><td>Every command and event name, with typed payloads. <code>ApiError</code> carries the Rust error <code>kind</code>.</td></tr>
+  <tr><td><code>src/types.ts</code></td><td>TypeScript mirrors of serde (camelCase) structs.</td></tr>
+  <tr><td><code>src/dom.ts</code></td><td><code>h()</code> element builder, <code>setChildren</code>, inline SVG icon set.</td></tr>
+  <tr><td><code>src/format.ts</code></td><td>Bytes (binary units), counts, durations, middle-ellipsis paths.</td></tr>
+  <tr><td><code>src/theme.ts</code></td><td>Theme persistence (<code>localStorage</code>), OS default on first run.</td></tr>
+  <tr><td><code>src/views/visualizer.ts</code></td><td>Disk tree view: drives, scan lifecycle, breadcrumbs, treemap, tabs, search.</td></tr>
+  <tr><td><code>src/views/cleaner.ts</code></td><td>Cleaner view: rules, selection, scan, confirm, dry run, report.</td></tr>
+  <tr><td><code>src/components/treemap.ts</code></td><td>Squarified layout + DOM renderer with ResizeObserver.</td></tr>
+  <tr><td><code>src/components/dialog.ts</code>, <code>toast.ts</code></td><td>Promise-based <code>&lt;dialog&gt;</code> confirm; transient notifications.</td></tr>
+  <tr><td><code>src/styles/theme.css</code></td><td>All colour tokens for <code>[data-theme=dark|light]</code>.</td></tr>
+  <tr><td><code>src/styles/app.css</code></td><td>Layout and components. Uses tokens only.</td></tr>
+  <tr><td><code>src-tauri/src/lib.rs</code></td><td>Builder: plugins, managed state, command registration.</td></tr>
+  <tr><td><code>src-tauri/src/commands.rs</code></td><td>The IPC surface (section 7).</td></tr>
+  <tr><td><code>src-tauri/src/scan/</code></td><td><code>tree.rs</code> builder, <code>query.rs</code> read-only views, <code>mod.rs</code> job + events.</td></tr>
+  <tr><td><code>src-tauri/src/clean/</code></td><td><code>rules.rs</code>, <code>discover.rs</code>, <code>safety.rs</code>, <code>delete.rs</code>, <code>mod.rs</code> (job, run, report).</td></tr>
+  <tr><td><code>src-tauri/src/platform.rs</code></td><td>Win32: elevation check/relaunch, drives, recycle bin; portable fallbacks.</td></tr>
+  <tr><td><code>src-tauri/src/walk.rs</code></td><td>Dedicated rayon pool for all jwalk traversals.</td></tr>
+  <tr><td><code>src-tauri/src/progress.rs</code></td><td>Event names, lock-free <code>Throttle</code>.</td></tr>
+  <tr><td><code>src-tauri/src/error.rs</code></td><td><code>AppError</code>, <code>ErrorPayload</code>, <code>FailureKind</code>.</td></tr>
+  <tr><td><code>src-tauri/build.rs</code>, <code>windows/app.manifest.in</code></td><td>Manifest embedding and the admin build switch.</td></tr>
+  <tr><td><code>src-tauri/capabilities/default.json</code></td><td>Tauri permissions: core, <code>dialog:allow-open</code>, <code>opener:allow-reveal-item-in-dir</code>.</td></tr>
+  <tr><td><code>assets/theme-inspiration/</code></td><td>Reference images the themes were derived from.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="backend">5. Rust backend</h2>
+
+<h3 id="be-tree">5.1 Tree scanner — <code>scan/tree.rs</code></h3>
+<p><code>build_tree(root, cancel, on_progress) -&gt; AppResult&lt;Tree&gt;</code> walks the directory with <code>jwalk</code> and builds an <b>arena</b>: <code>Vec&lt;Node&gt;</code> where each node stores its name, parent index, kind, aggregated size/files/dirs and a <code>Vec&lt;u32&gt;</code> of children.</p>
+<ol>
+  <li><b>Parallel listing.</b> jwalk reads directories on the shared walk pool. Its <code>process_read_dir</code> callback runs on those workers, and that is where file sizes are fetched (in parallel) and links are marked as non-traversable.</li>
+  <li><b>Sequential assembly.</b> jwalk yields entries strictly depth-first, so a stack of "open directory per depth" (<code>stack[d]</code>) is enough to find each entry's parent without hashing paths.</li>
+  <li><b>Aggregation in one pass.</b> Children are always pushed after their parents, so iterating the arena backwards visits every child before its parent. Each node adds its totals to its parent, with no recursion and no stack overflow on deep trees.</li>
+  <li><b>Sorting.</b> Every node's children are sorted by size descending with <code>par_iter_mut</code>, so listings are already in display order.</li>
+</ol>
+<div class="callout"><b>Windows size trick.</b> jwalk's <code>DirEntry::metadata()</code> is a separate <code>symlink_metadata</code> call (CreateFile + GetFileInformationByHandle per file). <code>listing_sizes()</code> re-enumerates each directory with <code>std::fs::read_dir</code>, whose <code>metadata()</code> on Windows comes straight from the FindNextFile buffer. Two cheap listings beat N file opens by about an order of magnitude on large folders.</div>
+<p><b>Links.</b> <code>FileType::is_symlink()</code> on Windows is true for symlinks and junctions (any name-surrogate reparse point). They become <code>NodeKind::Link</code> with size 0 and are never descended. That prevents loops such as <code>C:\Users\X\Application Data → AppData\Roaming</code> and avoids double counting. Cloud placeholders (OneDrive) are not name surrogates and are counted at their logical size.</p>
+<p><b>Errors.</b> Unreadable entries increment <code>errors</code>. The first 50 are kept as <code>ScanIssue</code> samples, and the node is flagged <code>unreadable</code>. A scan never aborts on a permission error.</p>
+<p><b>Cancellation.</b> An <code>AtomicBool</code> is checked in <code>process_read_dir</code> (stops expanding) and in the main loop (stops consuming). A cancelled scan still returns the partial tree, flagged <code>cancelled</code>.</p>
+
+<h3 id="be-query">5.2 Tree queries — <code>scan/query.rs</code></h3>
+<table>
+  <tr><th>Function</th><th>Notes</th></tr>
+  <tr><td><code>list_dir(tree, id, limit)</code></td><td>Node info, full path, ancestors (breadcrumbs), the first <code>limit</code> children, plus <code>rest_count/rest_size</code> folding the remainder into one honest "N more items" bucket.</td></tr>
+  <tr><td><code>search(tree, q, within, limit)</code></td><td>Case-insensitive substring over all names with <code>into_par_iter</code>, restricted to the subtree of <code>within</code>, largest first. The subtree check climbs parents but stops as soon as the index drops below <code>within</code>, because depth-first order means descendants always have larger indices.</td></tr>
+  <tr><td><code>extensions(tree, id, limit)</code></td><td>Iterative DFS summing bytes and counts per lower-cased extension.</td></tr>
+  <tr><td><code>Tree::path_of / ancestry</code></td><td>Rebuild a path by walking parents; the root node's name is the full root path.</td></tr>
+</table>
+
+<h3 id="be-rules">5.3 Clean rules — <code>clean/rules.rs</code></h3>
+<p>Rules are <b>declarative data</b>: id, name, description, <code>Category</code>, <code>Risk</code>, <code>needs_admin</code> and a <code>Source</code>.</p>
+<table>
+  <tr><th>Source</th><th>Meaning</th></tr>
+  <tr><td><code>Contents { roots, globs, min_age_hours, recursive }</code></td><td>Files below each root. Roots use <code>%VAR%</code> placeholders, <code>~</code> and <code>*</code> path segments (e.g. one per browser profile). <code>globs</code> filters file names. <code>min_age_hours</code> skips recently modified files.</td></tr>
+  <tr><td><code>ProjectArtifacts</code></td><td>Folders listed in <code>ARTIFACT_DIRS</code> under user-chosen roots, accepted only when the marker file sits next to them (<code>node_modules</code> ⇢ <code>package.json</code>, <code>target</code> ⇢ <code>Cargo.toml</code>).</td></tr>
+  <tr><td><code>RecycleBin</code></td><td>Measured and emptied through the Shell API.</td></tr>
+</table>
+<p>Risk levels: <span class="pill safe">Safe</span> regenerated with no visible effect · <span class="pill moderate">Moderate</span> regenerated at a cost (re-download, lost diagnostics) · <span class="pill expert">Expert</span> requires a rebuild or reinstall; never pre-selected, needs acknowledgement plus <code>allow_expert</code>.</p>
+
+<h3 id="be-discover">5.4 Discovery — <code>clean/discover.rs</code></h3>
+<ul>
+  <li><code>expand_vars</code> resolves <code>%VAR%</code> and <code>~</code>, with fallbacks for <code>CARGO_HOME</code>, <code>TEMP/TMPDIR</code> and <code>WINDIR</code>. If a variable is missing it returns <code>None</code>, so a rule can never collapse into a relative path or a drive root.</li>
+  <li><code>expand_pattern</code> resolves <code>*</code> segments against the filesystem and drops non-directories and reparse points.</li>
+  <li><code>collect_files</code> walks a root (jwalk, no link following), applies globs and the age filter, records <code>(path, size)</code> and builds the "largest locations" samples.</li>
+  <li><code>find_artifact_dirs</code> uses <code>process_read_dir</code> to see siblings (for the marker check) and sets <code>read_children_path = None</code> on matches, so a 100k-file <code>node_modules</code> isn't walked twice.</li>
+  <li>The output is <code>Findings</code>: <code>Vec&lt;Target&gt;</code> (<code>Files(FileTarget)</code> or <code>RecycleBin</code>), totals, samples, issues and <code>skipped_recent</code>.</li>
+</ul>
+
+<h3 id="be-safety">5.5 Safety guard — <code>clean/safety.rs</code></h3>
+<p><code>Guard::from_env()</code> builds three lists from the environment, all normalised with <code>norm()</code> (lower-cased, <code>/</code> → <code>\</code>, <code>\\?\</code> stripped, trailing separator trimmed):</p>
+<table>
+  <tr><th>List</th><th>Contents</th><th>Effect</th></tr>
+  <tr><td><code>critical</code></td><td>WINDIR, Program Files*, ProgramData, the profile and its Desktop/Documents/Downloads/…, AppData, TEMP</td><td>Can't be a deletion root that removes itself, and no deletion root may be an <i>ancestor</i> of one.</td></tr>
+  <tr><td><code>deny_within</code></td><td>Program Files*, <code>.ssh</code>, <code>.gnupg</code> (+ system dirs on Unix)</td><td>No file inside is ever deleted.</td></tr>
+  <tr><td><code>windir</code> + <code>windows_allow</code></td><td>Temp, SoftwareDistribution\Download, Logs, Panther, Minidump, MEMORY.DMP, Delivery Optimization cache</td><td>Inside <code>C:\Windows</code>, only these sub-paths are deletable.</td></tr>
+</table>
+<p><code>check_file(root, file)</code> requires the file to be <i>strictly</i> inside its root (component-boundary prefix check, so <code>C:\Temporary</code> is not inside <code>C:\Temp</code>), rejects <code>..</code>, and applies the location lists. <code>has_reparse_ancestor(root, dir)</code> rejects any path whose chain from the root contains a symlink or junction. It runs at delete time to defeat a folder being swapped for a junction between scan and clean (TOCTOU).</p>
+
+<h3 id="be-delete">5.6 Deletion — <code>clean/delete.rs</code></h3>
+<p><code>run_target(target, guard, dry_run, cancel, sink, tick)</code>:</p>
+<ol>
+  <li>Re-checks the target root with the guard.</li>
+  <li>Computes the set of <b>distinct parent directories</b> and checks each one once (in parallel) for reparse ancestors, instead of re-walking the chain for every file.</li>
+  <li>Processes files with <code>par_iter</code>: guard → tainted parent → <code>symlink_metadata</code> (must not now be a directory) → <code>remove_file_robust</code> (unless dry run).</li>
+  <li><code>remove_file_robust</code> clears the read-only attribute and retries when <code>DeleteFileW</code> says access denied. Read-only files are common from archives, and clearing the flag is part of deleting, not a privilege bypass.</li>
+  <li>Prunes directories: for contents targets, only the directories that held deleted files, climbing up to (not including) the root, so empty folders an app expects stay. For artifact targets, the whole folder tree post-order, then the root itself.</li>
+</ol>
+<p>Failures are classified by <code>FailureKind::from_io</code>. Raw Win32 codes are checked first because <code>ERROR_SHARING_VIOLATION (32)</code> and <code>ERROR_LOCK_VIOLATION (33)</code> map to an uncategorised <code>ErrorKind</code>, which would otherwise hide the most common reason a temp file survives. <code>Sink</code> keeps counts per kind and the first 300 detailed failures.</p>
+
+<h3 id="be-platform">5.7 Platform layer — <code>platform.rs</code></h3>
+<table>
+  <tr><th>Function</th><th>Win32</th><th>Notes</th></tr>
+  <tr><td><code>is_elevated()</code></td><td><code>OpenProcessToken</code> + <code>GetTokenInformation(TokenElevation)</code></td><td>True only for a genuinely elevated token (not just "member of Administrators").</td></tr>
+  <tr><td><code>relaunch_elevated()</code></td><td><code>ShellExecuteExW</code> verb <code>runas</code>, <code>SEE_MASK_NOASYNC</code></td><td>NOASYNC because we exit immediately afterwards. Error 1223 = user declined UAC.</td></tr>
+  <tr><td><code>list_drives()</code></td><td><code>GetLogicalDrives</code>, <code>GetDriveTypeW</code>, <code>GetDiskFreeSpaceExW</code>, <code>GetVolumeInformationW</code></td><td>Empty card readers or DVD drives are kept without sizes. Runs in <code>spawn_blocking</code> because sleeping network drives can stall.</td></tr>
+  <tr><td><code>recycle_bin_query / empty_recycle_bin</code></td><td><code>SHQueryRecycleBinW</code>, <code>SHEmptyRecycleBinW</code></td><td><code>E_UNEXPECTED</code> on an already-empty bin is treated as success.</td></tr>
+</table>
+<p>Non-Windows builds get portable fallbacks (root + home as "drives", trash handled as a <code>Contents</code> rule). The <code>windows-sys</code> feature list in <code>Cargo.toml</code> must include <code>Win32_System_Registry</code>, because <code>SHELLEXECUTEINFOW</code> contains an <code>HKEY</code>.</p>
+
+<h3 id="be-infra">5.8 State, pool, progress, errors</h3>
+<ul>
+  <li><b><code>AppState</code></b>: <code>trees: Mutex&lt;HashMap&lt;u64, Arc&lt;Tree&gt;&gt;&gt;</code>, <code>clean_scans</code>, and <code>jobs</code> (cancel flags). Commands clone the <code>Arc</code> and drop the lock before doing work, so a slow search never blocks another command.</li>
+  <li><b><code>walk.rs</code></b>: one rayon pool for every jwalk walk, sized <code>clamp(cores × 2, 4, 24)</code>. See <a href="#decisions">decisions</a> for why it isn't the global pool.</li>
+  <li><b><code>progress::Throttle</code></b>: an atomic compare-exchange on "next allowed millisecond", so exactly one rayon worker per 120 ms gets to emit.</li>
+  <li><b><code>AppError</code></b>: a <code>thiserror</code> enum, serialized manually as <code>{ kind, message }</code>. <code>ErrorPayload</code> is its cloneable twin for event payloads (<code>emit</code> needs <code>Clone</code>; <code>io::Error</code> isn't).</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="model">6. Data model</h2>
+<figure>
+<div class="diagram">
+<svg viewBox="0 0 1000 600" width="1000">
+  <!-- AppState -->
+  <rect class="box box-be" x="20" y="20" width="230" height="110"/>
+  <text x="34" y="42" class="t-title">AppState</text><line class="sep" x1="20" y1="50" x2="250" y2="50"/>
+  <text x="34" y="68" class="t-mono">trees: Map&lt;u64, Arc&lt;Tree&gt;&gt;</text>
+  <text x="34" y="84" class="t-mono">clean_scans: Map&lt;u64, Arc&lt;CleanScan&gt;&gt;</text>
+  <text x="34" y="100" class="t-mono">jobs: Map&lt;u64, Arc&lt;AtomicBool&gt;&gt;</text>
+  <text x="34" y="118" class="t-mono">+start_job() +cancel_job()</text>
+
+  <!-- Tree -->
+  <rect class="box box-be" x="20" y="200" width="230" height="130"/>
+  <text x="34" y="222" class="t-title">Tree</text><line class="sep" x1="20" y1="230" x2="250" y2="230"/>
+  <text x="34" y="248" class="t-mono">root_path: PathBuf</text>
+  <text x="34" y="264" class="t-mono">nodes: Vec&lt;Node&gt;</text>
+  <text x="34" y="280" class="t-mono">errors, error_samples</text>
+  <text x="34" y="296" class="t-mono">elapsed_ms, cancelled</text>
+  <text x="34" y="316" class="t-mono">+node() +ancestry() +path_of()</text>
+
+  <!-- Node -->
+  <rect class="box box-be" x="20" y="400" width="230" height="150"/>
+  <text x="34" y="422" class="t-title">Node</text><line class="sep" x1="20" y1="430" x2="250" y2="430"/>
+  <text x="34" y="448" class="t-mono">name: Box&lt;str&gt;</text>
+  <text x="34" y="464" class="t-mono">parent: u32 (MAX = root)</text>
+  <text x="34" y="480" class="t-mono">kind: NodeKind</text>
+  <text x="34" y="496" class="t-mono">size, files, dirs: u64</text>
+  <text x="34" y="512" class="t-mono">unreadable: bool</text>
+  <text x="34" y="528" class="t-mono">children: Vec&lt;u32&gt;</text>
+
+  <rect class="box" x="290" y="440" width="140" height="80"/>
+  <text x="304" y="460" class="t-title">«enum» NodeKind</text><line class="sep" x1="290" y1="468" x2="430" y2="468"/>
+  <text x="304" y="486" class="t-mono">Dir | File | Link</text>
+
+  <line class="edge" x1="135" y1="130" x2="135" y2="200" marker-start="url(#diamond)"/><text x="142" y="170" class="t-muted">0..*</text>
+  <line class="edge" x1="135" y1="330" x2="135" y2="400" marker-start="url(#diamond)"/><text x="142" y="370" class="t-muted">1..* (arena)</text>
+  <line class="edge" x1="250" y1="480" x2="290" y2="480" marker-end="url(#arr)"/>
+
+  <!-- CleanScan -->
+  <rect class="box box-be" x="320" y="20" width="210" height="70"/>
+  <text x="334" y="42" class="t-title">CleanScan</text><line class="sep" x1="320" y1="50" x2="530" y2="50"/>
+  <text x="334" y="70" class="t-mono">entries: Vec&lt;(Rule, Findings)&gt;</text>
+  <line class="edge" x1="250" y1="60" x2="320" y2="60" marker-start="url(#diamond)"/>
+
+  <!-- Rule -->
+  <rect class="box box-be" x="320" y="150" width="210" height="140"/>
+  <text x="334" y="172" class="t-title">Rule</text><line class="sep" x1="320" y1="180" x2="530" y2="180"/>
+  <text x="334" y="198" class="t-mono">id, name, description</text>
+  <text x="334" y="214" class="t-mono">category: Category</text>
+  <text x="334" y="230" class="t-mono">risk: Risk</text>
+  <text x="334" y="246" class="t-mono">needs_admin: bool</text>
+  <text x="334" y="262" class="t-mono">source: Source</text>
+  <line class="edge" x1="390" y1="90" x2="390" y2="150" marker-end="url(#arr)"/>
+
+  <rect class="box" x="320" y="320" width="210" height="100"/>
+  <text x="334" y="342" class="t-title">«enum» Source</text><line class="sep" x1="320" y1="350" x2="530" y2="350"/>
+  <text x="334" y="368" class="t-mono">Contents{roots,globs,</text>
+  <text x="334" y="382" class="t-mono">  min_age_hours,recursive}</text>
+  <text x="334" y="398" class="t-mono">ProjectArtifacts | RecycleBin</text>
+  <line class="edge" x1="425" y1="290" x2="425" y2="320" marker-end="url(#arr)"/>
+
+  <!-- Findings -->
+  <rect class="box box-be" x="580" y="20" width="200" height="130"/>
+  <text x="594" y="42" class="t-title">Findings</text><line class="sep" x1="580" y1="50" x2="780" y2="50"/>
+  <text x="594" y="68" class="t-mono">targets: Vec&lt;Target&gt;</text>
+  <text x="594" y="84" class="t-mono">bytes, files</text>
+  <text x="594" y="100" class="t-mono">skipped_recent</text>
+  <text x="594" y="116" class="t-mono">samples, issues</text>
+  <text x="594" y="132" class="t-mono">present: bool</text>
+  <line class="edge" x1="530" y1="70" x2="580" y2="70" marker-end="url(#arr)"/>
+
+  <rect class="box" x="580" y="190" width="200" height="74"/>
+  <text x="594" y="212" class="t-title">«enum» Target</text><line class="sep" x1="580" y1="220" x2="780" y2="220"/>
+  <text x="594" y="238" class="t-mono">Files(FileTarget)</text>
+  <text x="594" y="254" class="t-mono">RecycleBin{bytes, items}</text>
+  <line class="edge" x1="680" y1="150" x2="680" y2="190" marker-start="url(#diamond)"/>
+
+  <rect class="box box-be" x="580" y="300" width="200" height="90"/>
+  <text x="594" y="322" class="t-title">FileTarget</text><line class="sep" x1="580" y1="330" x2="780" y2="330"/>
+  <text x="594" y="348" class="t-mono">root: PathBuf</text>
+  <text x="594" y="364" class="t-mono">remove_root: bool</text>
+  <text x="594" y="380" class="t-mono">files: Vec&lt;(PathBuf,u64)&gt;</text>
+  <line class="edge" x1="680" y1="264" x2="680" y2="300" marker-end="url(#arr)"/>
+
+  <!-- Guard / Sink / Report -->
+  <rect class="box box-be" x="820" y="20" width="160" height="110"/>
+  <text x="834" y="42" class="t-title">Guard</text><line class="sep" x1="820" y1="50" x2="980" y2="50"/>
+  <text x="834" y="68" class="t-mono">critical</text>
+  <text x="834" y="84" class="t-mono">deny_within</text>
+  <text x="834" y="100" class="t-mono">windir, windows_allow</text>
+  <text x="834" y="118" class="t-mono">+check_root +check_file</text>
+
+  <rect class="box box-be" x="820" y="170" width="160" height="110"/>
+  <text x="834" y="192" class="t-title">Sink</text><line class="sep" x1="820" y1="200" x2="980" y2="200"/>
+  <text x="834" y="218" class="t-mono">files, bytes: AtomicU64</text>
+  <text x="834" y="234" class="t-mono">processed, dirs_removed</text>
+  <text x="834" y="250" class="t-mono">failures: Mutex&lt;…&gt;</text>
+  <text x="834" y="268" class="t-mono">+fail() +take_failures()</text>
+
+  <rect class="box box-be" x="820" y="320" width="160" height="130"/>
+  <text x="834" y="342" class="t-title">CleanReport</text><line class="sep" x1="820" y1="350" x2="980" y2="350"/>
+  <text x="834" y="368" class="t-mono">dry_run, files, bytes</text>
+  <text x="834" y="384" class="t-mono">dirs_removed</text>
+  <text x="834" y="400" class="t-mono">failures: Vec&lt;Failure&gt;</text>
+  <text x="834" y="416" class="t-mono">failure_counts</text>
+  <text x="834" y="432" class="t-mono">rules: Vec&lt;RuleOutcome&gt;</text>
+  <line class="edge" x1="900" y1="280" x2="900" y2="320" marker-end="url(#arr)"/><text x="906" y="304" class="t-muted">builds</text>
+  <line class="edge" x1="780" y1="345" x2="820" y2="100" stroke-dasharray="4 4" marker-end="url(#arr)"/><text x="770" y="230" class="t-muted" transform="rotate(-80 790 230)">checked by</text>
+
+  <rect class="box" x="580" y="440" width="200" height="110"/>
+  <text x="594" y="462" class="t-title">«enum» FailureKind</text><line class="sep" x1="580" y1="470" x2="780" y2="470"/>
+  <text x="594" y="488" class="t-mono">InUse  (Win32 32/33)</text>
+  <text x="594" y="504" class="t-mono">PermissionDenied (5)</text>
+  <text x="594" y="520" class="t-mono">NotFound (2/3)</text>
+  <text x="594" y="536" class="t-mono">Protected | Other</text>
+  <line class="edge" x1="820" y1="420" x2="780" y2="480" marker-end="url(#arr)"/>
+</svg>
+</div>
+<figcaption>Figure 2 — Class diagram of the core Rust types (◆ = ownership/composition).</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="ipc">7. Commands &amp; events</h2>
+<p>All commands are <code>async</code>. Tauri runs <i>synchronous</i> commands on the main thread, where even a 50 ms search would stutter the window. Heavy reads additionally hop to <code>spawn_blocking</code>. Arguments are camelCase on the JS side; Tauri converts them to snake_case.</p>
+<table>
+  <tr><th>Command</th><th>Args</th><th>Returns</th><th>Notes</th></tr>
+  <tr><td><code>app_info</code></td><td>–</td><td><code>AppInfo</code></td><td>Version, OS, <code>elevated</code>, <code>canRelaunchElevated</code> (release + Windows only).</td></tr>
+  <tr><td><code>list_drives</code></td><td>–</td><td><code>DriveInfo[]</code></td><td>Blocking task.</td></tr>
+  <tr><td><code>start_tree_scan</code></td><td><code>path</code></td><td>job id</td><td>Validates the root, spawns the scan thread.</td></tr>
+  <tr><td><code>cancel_job</code></td><td><code>jobId</code></td><td><code>bool</code></td><td>Works for tree scans, clean scans and clean runs.</td></tr>
+  <tr><td><code>release_tree</code></td><td><code>scanId</code></td><td>–</td><td>Frees a tree's memory. Called before every new scan.</td></tr>
+  <tr><td><code>tree_list</code></td><td><code>scanId, nodeId, limit?</code></td><td><code>DirListing</code></td><td>Limit clamped to 1..5000 (default 500).</td></tr>
+  <tr><td><code>tree_search</code></td><td><code>scanId, query, within?, limit?</code></td><td><code>SearchHit[]</code></td><td>Each hit has <code>parentId</code> so the UI can jump to a file.</td></tr>
+  <tr><td><code>tree_extensions</code></td><td><code>scanId, nodeId, limit?</code></td><td><code>ExtensionStat[]</code></td><td></td></tr>
+  <tr><td><code>clean_rules</code></td><td>–</td><td><code>RuleInfo[]</code></td><td>Catalogue for the current OS.</td></tr>
+  <tr><td><code>start_clean_scan</code></td><td><code>options {ruleIds?, artifactRoots}</code></td><td>job id</td><td>Clears older clean scans (only the newest is ever cleaned from).</td></tr>
+  <tr><td><code>run_clean</code></td><td><code>request {scanId, ruleIds, dryRun, allowExpert}</code></td><td><code>CleanReport</code></td><td>Refuses Expert rules without <code>allowExpert</code>.</td></tr>
+  <tr><td><code>relaunch_as_admin</code></td><td>–</td><td>–</td><td>UAC relaunch then exit. Refused in debug builds.</td></tr>
+</table>
+<table>
+  <tr><th>Event</th><th>Payload</th><th>Cadence</th></tr>
+  <tr><td><code>tree:progress</code></td><td><code>{scanId, files, dirs, bytes, errors, currentPath, elapsedMs}</code></td><td>≤ 8/s</td></tr>
+  <tr><td><code>tree:done</code></td><td><code>{scanId, summary | null, error | null}</code></td><td>once</td></tr>
+  <tr><td><code>clean-scan:progress</code></td><td><code>{scanId, completed, total, summary: RuleSummary}</code></td><td>per rule</td></tr>
+  <tr><td><code>clean-scan:done</code></td><td><code>{scanId, rules, totalBytes, elapsedMs, cancelled}</code></td><td>once</td></tr>
+  <tr><td><code>clean:progress</code></td><td><code>{jobId, processed, total, files, bytes, failed, dryRun}</code></td><td>≤ 8/s, plus start and end</td></tr>
+</table>
+<div class="callout warn"><b>Keep three places in sync</b> when changing a payload: the Rust struct (serde camelCase), <code>src/types.ts</code>, and the event map in <code>src/api.ts</code>. Event names live in <code>progress::events</code> and <code>EVENTS</code>.</div>
+
+<!-- ============================================================ -->
+<h2 id="flows">8. Sequence diagrams</h2>
+
+<h3 id="seq-tree">8.1 Tree scan</h3>
+<figure>
+<div class="diagram">
+<svg viewBox="0 0 1000 640" width="1000">
+  <g>
+    <rect class="box box-fe" x="20" y="16" width="130" height="36"/><text x="85" y="39" text-anchor="middle" class="t-title">VisualizerView</text>
+    <rect class="box box-fe" x="190" y="16" width="120" height="36"/><text x="250" y="39" text-anchor="middle" class="t-title">api.ts</text>
+    <rect class="box box-be" x="350" y="16" width="130" height="36"/><text x="415" y="39" text-anchor="middle" class="t-title">commands.rs</text>
+    <rect class="box box-be" x="520" y="16" width="130" height="36"/><text x="585" y="39" text-anchor="middle" class="t-title">scan thread</text>
+    <rect class="box box-be" x="690" y="16" width="130" height="36"/><text x="755" y="39" text-anchor="middle" class="t-title">walk pool (jwalk)</text>
+    <rect class="box box-be" x="860" y="16" width="120" height="36"/><text x="920" y="39" text-anchor="middle" class="t-title">AppState</text>
+    <line class="life" x1="85" y1="52" x2="85" y2="630"/><line class="life" x1="250" y1="52" x2="250" y2="630"/>
+    <line class="life" x1="415" y1="52" x2="415" y2="630"/><line class="life" x1="585" y1="52" x2="585" y2="630"/>
+    <line class="life" x1="755" y1="52" x2="755" y2="630"/><line class="life" x1="920" y1="52" x2="920" y2="630"/>
+  </g>
+  <line class="msg" x1="85" y1="80" x2="250" y2="80" marker-end="url(#arr)"/><text x="95" y="74">startTreeScan(path)</text>
+  <line class="msg" x1="250" y1="108" x2="415" y2="108" marker-end="url(#arr)"/><text x="260" y="102">invoke start_tree_scan</text>
+  <path class="msg" d="M415,124 h28 v18 h-26" marker-end="url(#arr)"/><text x="450" y="138" class="t-muted">validate_root</text>
+  <line class="msg" x1="415" y1="164" x2="920" y2="164" marker-end="url(#arr)"/><text x="600" y="158">start_job() → (id, cancel)</text>
+  <line class="msg" x1="415" y1="192" x2="585" y2="192" marker-end="url(#arr)"/><text x="430" y="186">spawn(id, root, cancel)</text>
+  <line class="ret" x1="415" y1="216" x2="85" y2="216" marker-end="url(#arr-ret)"/><text x="200" y="210" class="t-muted">id (also checks earlyDone map)</text>
+
+  <rect class="loop" x="60" y="236" width="720" height="168"/><text x="70" y="252" class="t-title">loop</text><text x="110" y="252" class="t-muted">[until walk ends or cancel]</text>
+  <line class="msg" x1="585" y1="272" x2="755" y2="272" marker-end="url(#arr)"/><text x="600" y="266">read_dir (parallel)</text>
+  <path class="msg" d="M755,284 h28 v18 h-26" marker-end="url(#arr)"/><text x="790" y="298" class="t-muted">process_read_dir: sizes, links</text>
+  <line class="ret" x1="755" y1="322" x2="585" y2="322" marker-end="url(#arr-ret)"/><text x="610" y="316" class="t-muted">entries, depth-first</text>
+  <path class="msg" d="M585,334 h28 v16 h-26" marker-end="url(#arr)"/><text x="620" y="346" class="t-muted">push Node, stack[depth]</text>
+  <line class="evt" x1="585" y1="380" x2="85" y2="380" marker-end="url(#arr-evt)"/><text x="230" y="374">emit tree:progress (Throttle ≤8/s)</text>
+
+  <path class="msg" d="M585,428 h28 v18 h-26" marker-end="url(#arr)"/><text x="620" y="442" class="t-muted">aggregate() reverse pass · sort_children()</text>
+  <line class="msg" x1="585" y1="470" x2="920" y2="470" marker-end="url(#arr)"/><text x="680" y="464">finish_job · trees.insert(id, Arc&lt;Tree&gt;)</text>
+  <line class="evt" x1="585" y1="498" x2="85" y2="498" marker-end="url(#arr-evt)"/><text x="230" y="492">emit tree:done {summary}</text>
+  <line class="msg" x1="85" y1="538" x2="415" y2="538" marker-end="url(#arr)"/><text x="100" y="532">invoke tree_list(scanId, 0, 400)</text>
+  <line class="msg" x1="415" y1="562" x2="920" y2="562" marker-end="url(#arr)"/><text x="600" y="556">tree(id) → Arc clone, lock released</text>
+  <line class="ret" x1="415" y1="594" x2="85" y2="594" marker-end="url(#arr-ret)"/><text x="150" y="588" class="t-muted">DirListing → Treemap.set() + table</text>
+</svg>
+</div>
+<figcaption>Figure 3 — Scan lifecycle. Green arrows are events; dashed arrows are returns.</figcaption>
+</figure>
+<div class="callout"><b>Race worth knowing:</b> for a tiny folder, <code>tree:done</code> can arrive <i>before</i> the <code>start_tree_scan</code> promise resolves, so the view doesn't yet know the job id. Views keep an <code>earlyDone</code> map of done events received while no job is known, and check it right after the id arrives. The cleaner does the same.</div>
+
+<h3 id="seq-clean">8.2 Clean scan &amp; clean</h3>
+<figure>
+<div class="diagram">
+<svg viewBox="0 0 1000 720" width="1000">
+  <g>
+    <rect class="box box-fe" x="20" y="16" width="130" height="36"/><text x="85" y="39" text-anchor="middle" class="t-title">CleanerView</text>
+    <rect class="box box-be" x="200" y="16" width="130" height="36"/><text x="265" y="39" text-anchor="middle" class="t-title">commands.rs</text>
+    <rect class="box box-be" x="380" y="16" width="140" height="36"/><text x="450" y="39" text-anchor="middle" class="t-title">clean-scan thread</text>
+    <rect class="box box-be" x="570" y="16" width="130" height="36"/><text x="635" y="39" text-anchor="middle" class="t-title">discover / Guard</text>
+    <rect class="box box-be" x="750" y="16" width="110" height="36"/><text x="805" y="39" text-anchor="middle" class="t-title">delete.rs</text>
+    <rect class="box box-os" x="890" y="16" width="96" height="36"/><text x="938" y="39" text-anchor="middle" class="t-title">FS</text>
+    <line class="life" x1="85" y1="52" x2="85" y2="710"/><line class="life" x1="265" y1="52" x2="265" y2="710"/>
+    <line class="life" x1="450" y1="52" x2="450" y2="710"/><line class="life" x1="635" y1="52" x2="635" y2="710"/>
+    <line class="life" x1="805" y1="52" x2="805" y2="710"/><line class="life" x1="938" y1="52" x2="938" y2="710"/>
+  </g>
+  <line class="msg" x1="85" y1="80" x2="265" y2="80" marker-end="url(#arr)"/><text x="95" y="74">start_clean_scan({artifactRoots})</text>
+  <line class="msg" x1="265" y1="104" x2="450" y2="104" marker-end="url(#arr)"/><text x="280" y="98">spawn_scan(id)</text>
+  <line class="ret" x1="265" y1="124" x2="85" y2="124" marker-end="url(#arr-ret)"/><text x="140" y="118" class="t-muted">id</text>
+  <rect class="loop" x="60" y="140" width="910" height="140"/><text x="70" y="156" class="t-title">loop</text><text x="110" y="156" class="t-muted">[for each rule, sequential]</text>
+  <line class="msg" x1="450" y1="180" x2="635" y2="180" marker-end="url(#arr)"/><text x="465" y="174">discover(rule)</text>
+  <line class="msg" x1="635" y1="206" x2="938" y2="206" marker-end="url(#arr)"/><text x="660" y="200">expand %VAR% / *, check_root, walk</text>
+  <line class="ret" x1="635" y1="232" x2="450" y2="232" marker-end="url(#arr-ret)"/><text x="480" y="226" class="t-muted">Findings</text>
+  <line class="evt" x1="450" y1="262" x2="85" y2="262" marker-end="url(#arr-evt)"/><text x="160" y="256">emit clean-scan:progress {RuleSummary}</text>
+  <line class="msg" x1="450" y1="300" x2="265" y2="300" marker-end="url(#arr)"/><text x="290" y="294" class="t-muted">store CleanScan</text>
+  <line class="evt" x1="450" y1="324" x2="85" y2="324" marker-end="url(#arr-evt)"/><text x="160" y="318">emit clean-scan:done</text>
+
+  <path class="msg" d="M85,352 h28 v18 h-26" marker-end="url(#arr)"/><text x="120" y="366" class="t-muted">user selects rules · confirmDialog (+ Expert acknowledgement)</text>
+  <line class="msg" x1="85" y1="402" x2="265" y2="402" marker-end="url(#arr)"/><text x="95" y="396">run_clean({scanId, ruleIds, dryRun, allowExpert})</text>
+  <path class="msg" d="M265,414 h28 v18 h-26" marker-end="url(#arr)"/><text x="300" y="428" class="t-muted">expert w/o allowExpert → Err(Protected)</text>
+  <rect class="loop" x="60" y="446" width="910" height="200"/><text x="70" y="462" class="t-title">loop</text><text x="110" y="462" class="t-muted">[each target, files in par_iter]</text>
+  <line class="msg" x1="265" y1="486" x2="805" y2="486" marker-end="url(#arr)"/><text x="420" y="480">run_target(target, guard, dryRun)</text>
+  <line class="msg" x1="805" y1="512" x2="635" y2="512" marker-end="url(#arr)"/><text x="660" y="506" class="t-muted">check_root · has_reparse_ancestor(parents)</text>
+  <line class="msg" x1="805" y1="540" x2="635" y2="540" marker-end="url(#arr)"/><text x="660" y="534" class="t-muted">check_file(root, file)</text>
+  <line class="msg" x1="805" y1="568" x2="938" y2="568" marker-end="url(#arr)"/><text x="815" y="562" class="t-muted">remove_file (skip if dry)</text>
+  <line class="ret" x1="938" y1="592" x2="805" y2="592" marker-end="url(#arr-ret)"/><text x="815" y="606" class="t-muted">ok | 32/33/5 → Sink</text>
+  <line class="evt" x1="805" y1="630" x2="85" y2="630" marker-end="url(#arr-evt)"/><text x="300" y="624">emit clean:progress (throttled)</text>
+  <line class="ret" x1="265" y1="680" x2="85" y2="680" marker-end="url(#arr-ret)"/><text x="100" y="674" class="t-muted">CleanReport → render · real run ⇒ automatic rescan</text>
+</svg>
+</div>
+<figcaption>Figure 4 — Discovery stores findings server-side; the clean run consumes exactly those findings.</figcaption>
+</figure>
+
+<h3 id="seq-elevate">8.3 Elevation</h3>
+<figure>
+<div class="diagram">
+<svg viewBox="0 0 900 380" width="900">
+  <g>
+    <rect class="box box-fe" x="20" y="16" width="130" height="36"/><text x="85" y="39" text-anchor="middle" class="t-title">UI (sidebar)</text>
+    <rect class="box box-be" x="210" y="16" width="140" height="36"/><text x="280" y="39" text-anchor="middle" class="t-title">relaunch_as_admin</text>
+    <rect class="box box-be" x="410" y="16" width="130" height="36"/><text x="475" y="39" text-anchor="middle" class="t-title">platform.rs</text>
+    <rect class="box box-os" x="600" y="16" width="130" height="36"/><text x="665" y="39" text-anchor="middle" class="t-title">Shell / UAC</text>
+    <rect class="box box-be" x="770" y="16" width="120" height="36"/><text x="830" y="39" text-anchor="middle" class="t-title">new instance</text>
+    <line class="life" x1="85" y1="52" x2="85" y2="370"/><line class="life" x1="280" y1="52" x2="280" y2="370"/>
+    <line class="life" x1="475" y1="52" x2="475" y2="370"/><line class="life" x1="665" y1="52" x2="665" y2="370"/><line class="life" x1="830" y1="52" x2="830" y2="370"/>
+  </g>
+  <line class="msg" x1="85" y1="84" x2="280" y2="84" marker-end="url(#arr)"/><text x="100" y="78">invoke relaunch_as_admin</text>
+  <path class="msg" d="M280,96 h28 v18 h-26" marker-end="url(#arr)"/><text x="315" y="110" class="t-muted">debug build → Err(NeedsElevation)</text>
+  <line class="msg" x1="280" y1="138" x2="475" y2="138" marker-end="url(#arr)"/><text x="300" y="132">relaunch_elevated()</text>
+  <line class="msg" x1="475" y1="166" x2="665" y2="166" marker-end="url(#arr)"/><text x="490" y="160">ShellExecuteExW("runas", exe, NOASYNC)</text>
+  <path class="msg" d="M665,178 h28 v18 h-26" marker-end="url(#arr)"/><text x="700" y="192" class="t-muted">UAC prompt</text>
+  <rect class="loop" x="60" y="210" width="830" height="70"/><text x="70" y="226" class="t-title">alt</text><text x="100" y="226" class="t-muted">[declined]</text>
+  <line class="ret" x1="665" y1="248" x2="85" y2="248" marker-end="url(#arr-ret)"/><text x="300" y="242" class="t-muted">error 1223 → ElevationFailed → toast; app keeps running</text>
+  <rect class="loop" x="60" y="290" width="830" height="70"/><text x="70" y="306" class="t-title">alt</text><text x="100" y="306" class="t-muted">[approved]</text>
+  <line class="msg" x1="665" y1="326" x2="830" y2="326" marker-end="url(#arr)"/><text x="690" y="320">start elevated</text>
+  <path class="msg" d="M280,334 h28 v18 h-26" marker-end="url(#arr)"/><text x="315" y="348" class="t-muted">app.exit(0)</text>
+</svg>
+</div>
+<figcaption>Figure 5 — In-app elevation. The always-elevated alternative is a build-time manifest switch (section 10).</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="frontend">9. Frontend</h2>
+<h3>Structure</h3>
+<ul>
+  <li><b>No framework.</b> Two views, a handful of components. <code>h(tag, attrs, ...children)</code> keeps element creation terse and typed. Each view is a class owning its root element (<code>view.el</code>) and its own state, and renders by replacing subtrees.</li>
+  <li><b>Strict TypeScript</b>: <code>strict</code>, <code>noUncheckedIndexedAccess</code>, <code>exactOptionalPropertyTypes</code>, <code>noImplicitOverride</code>. Optional props therefore use conditional spreads (see <code>confirmDialog</code> in <code>cleaner.ts</code>).</li>
+  <li><b>All IPC through <code>api.ts</code>.</b> A typed <code>on(EVENT, handler)</code> maps each event name to its payload type, and errors become <code>ApiError(kind, message)</code>.</li>
+</ul>
+<h3>Treemap</h3>
+<p><code>squarify(items, rect)</code> implements Bruls, Huizing &amp; van Wijk's squarified algorithm. It grows a row while the worst aspect ratio improves, then lays the row along the shorter side of the free rectangle. Tiles are absolutely positioned <code>&lt;div&gt;</code>/<code>&lt;button&gt;</code>s, so you get hover, tooltips (<code>title</code>), focus and text layout for free. A <code>ResizeObserver</code> re-lays out once per animation frame. Separation uses an inset box-shadow instead of gaps, keeping areas exact. Folder tiles cycle through <code>--tm-0…7</code>; files use <code>--tm-file</code>; the "N more items" bucket is muted and inert.</p>
+<h3>Search</h3>
+<p>Debounced 220 ms. Each request gets a sequence number, and replies to stale queries are dropped. Clicking a folder hit navigates into it; clicking a file navigates to its <code>parentId</code> and flashes its row.</p>
+<h3>Theming</h3>
+<p><code>theme.css</code> defines every colour as a custom property under <code>[data-theme="dark"]</code> and <code>[data-theme="light"]</code>. <code>app.css</code> references only tokens, so a new theme is a new token block. Mapping from the references:</p>
+<table>
+  <tr><th>Role</th><th>Dark (Costs)</th><th>Light (Analytics)</th></tr>
+  <tr><td>Backdrop</td><td>#0e0e0e + amber radial glow (#c49312 → #402709)</td><td>#dee1e7 cool grey</td></tr>
+  <tr><td>Surface / card</td><td>#050505, border #2a2622</td><td>#ffffff, border #eceef4</td></tr>
+  <tr><td>Table header</td><td>#1c1814 (warm)</td><td>#f2f3f8</td></tr>
+  <tr><td>Primary accent</td><td>#22c38e (green "Actual")</td><td>#4f3cc9 (indigo nav)</td></tr>
+  <tr><td>Secondary accent</td><td>#f8d04e (yellow "Goal", tab underline)</td><td>#f5a25d (orange ring)</td></tr>
+  <tr><td>Danger</td><td>#e0457b (pink delta)</td><td>#ef5d5d</td></tr>
+  <tr><td>KPI tints</td><td>low-alpha green/yellow/orange/pink gradients</td><td>pastel mint / pink / lavender / peach</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="platform">10. Platform &amp; filesystem workarounds</h2>
+<table>
+  <tr><th>Problem</th><th>Workaround</th><th>Where</th></tr>
+  <tr><td>Junction loops (<code>Application Data</code>, <code>My Documents</code> …) and double counting</td><td>Never follow links: jwalk <code>follow_links(false)</code>, plus <code>read_children_path = None</code> for symlink entries.</td><td>tree.rs, discover.rs</td></tr>
+  <tr><td>Paths &gt; 260 chars</td><td>Rust std auto-prefixes absolute paths with <code>\\?\</code> when needed; the manifest also declares <code>longPathAware</code>. The guard's <code>norm()</code> strips the prefix before comparing.</td><td>app.manifest.in, safety.rs</td></tr>
+  <tr><td>Access denied on system folders</td><td>Counted and sampled as issues, never fatal. Elevation is offered.</td><td>tree.rs, cleaner UI</td></tr>
+  <tr><td>Files held open (temp, thumbcache)</td><td>Classified as <code>InUse</code> from raw Win32 codes 32/33; reported, never forced.</td><td>error.rs</td></tr>
+  <tr><td>Read-only files refuse deletion</td><td>Clear the attribute, retry once.</td><td>delete.rs</td></tr>
+  <tr><td>Folder swapped for a junction after scan</td><td><code>has_reparse_ancestor</code> right before deleting.</td><td>safety.rs, delete.rs</td></tr>
+  <tr><td><code>requireAdministrator</code> breaks <code>tauri dev</code> (error 740)</td><td>Default manifest is <code>asInvoker</code>; <code>DISKMANAGER_REQUIRE_ADMIN=1</code> switches at build time.</td><td>build.rs</td></tr>
+  <tr><td><code>cargo test</code> crashes with STATUS_ENTRYPOINT_NOT_FOUND</td><td>tauri-build embeds its manifest (Common-Controls v6) only into bins. We use <code>WindowsAttributes::new_without_app_manifest()</code> and pass <code>/MANIFEST:EMBED /MANIFESTINPUT:…</code> as plain link args, which apply to every artifact including tests.</td><td>build.rs</td></tr>
+  <tr><td>In-app relaunch during dev kills Vite</td><td><code>relaunch_as_admin</code> refuses in debug builds; use an admin terminal instead.</td><td>commands.rs</td></tr>
+  <tr><td>Empty recycle bin returns <code>E_UNEXPECTED</code></td><td>Treated as success.</td><td>platform.rs</td></tr>
+  <tr><td>Unset env var would make <code>%TEMP%\x</code> relative</td><td><code>expand_vars</code> returns <code>None</code> → rule location skipped.</td><td>discover.rs</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="perf">11. Performance</h2>
+<ul>
+  <li><b>Parallel directory reads</b> on a dedicated pool sized <code>2 × cores</code> (4–24). Directory listing is latency-bound, so oversubscription helps on SSDs; the cap protects HDDs from seek thrash.</li>
+  <li><b>Sizes from the listing</b> on Windows (see 5.1) instead of a per-file open.</li>
+  <li><b>Compact arena</b>: one <code>Vec&lt;Node&gt;</code>, <code>u32</code> ids, <code>Box&lt;str&gt;</code> names (no capacity word). Roughly 70–90 bytes per entry plus the name.</li>
+  <li><b>No recursion</b> for aggregation, extension stats or pruning hot paths, so deep trees can't overflow the stack.</li>
+  <li><b>Lazy UI</b>: one folder level at a time (≤ 400 rows); the rest is folded into a single bucket. Search returns at most 300 hits.</li>
+  <li><b>Throttled events</b> (120 ms) using a lock-free compare-exchange, so contention-free across rayon workers.</li>
+  <li><b>Lock hygiene</b>: commands clone an <code>Arc&lt;Tree&gt;</code> and release the mutex before work.</li>
+  <li><b>Clean runs</b> check reparse ancestry once per distinct parent directory, then delete with <code>par_iter</code>.</li>
+  <li><b>Release profile</b>: LTO, <code>codegen-units = 1</code>, stripped.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="decisions">12. Decisions &amp; trade-offs</h2>
+<div class="card"><h4>jwalk over walkdir + manual rayon</h4><p>jwalk gives parallel reads <i>and</i> depth-first ordered output, which the stack-based arena builder depends on. The trade-off is less control over scheduling; <code>process_read_dir</code> is the hook used for per-entry work.</p></div>
+<div class="card"><h4>Dedicated walk pool instead of rayon's global pool</h4><p>jwalk on the global pool aborts with "pool busy" after a 1 s timeout when the pool is saturated, which happens as soon as a tree scan and a clean scan overlap, or when walking from inside a <code>par_iter</code>. A private pool, only driven from our own threads, can safely use no timeout.</p></div>
+<div class="card"><h4>Logical size, not size on disk</h4><p>Sizes are file lengths. Allocated size (cluster slack, NTFS compression, sparse files) would need <code>GetCompressedFileSizeW</code> per file, roughly doubling syscalls. Hard links are counted once per link. Both are acceptable for "where did my space go", and documented here so nobody is surprised.</p></div>
+<div class="card"><h4>Permanent delete, not Recycle Bin</h4><p>Moving caches to the bin wouldn't free space, which defeats the purpose. Safety comes from the allow-list, guard, dry run and confirmation instead.</p></div>
+<div class="card"><h4>Rules run sequentially in a clean scan</h4><p>Each rule's walk is already parallel. Running rules concurrently would mostly fight over the same disks and complicate progress ordering.</p></div>
+<div class="card"><h4>Vanilla DOM over a UI framework</h4><p>Two screens, no complex shared state. Plain DOM keeps the bundle tiny and makes treemap rendering explicit. If the UI grows (settings, history, scheduling), revisit this.</p></div>
+<div class="card"><h4>Only the latest clean scan is kept</h4><p>File lists for big caches can be large; keeping one bounds memory and avoids deleting from a stale preview.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="recipes">13. Maintenance recipes</h2>
+<h4>Add a cleaner rule</h4>
+<ol>
+  <li>Add a <code>Rule</code> to <code>builtin()</code> in <code>clean/rules.rs</code> with a unique kebab-case id. Pick the lowest honest <code>Risk</code>; set <code>needs_admin</code> if the location is outside the user profile.</li>
+  <li>If it lives under <code>C:\Windows</code>, add the sub-path to <code>windows_allow</code> in <code>safety.rs</code>; otherwise the guard will (correctly) block every file.</li>
+  <li>If it introduces a new <code>Category</code>, add the variant in Rust, in <code>types.ts</code>, and a label in <code>CATEGORY_LABEL</code> (<code>cleaner.ts</code>).</li>
+  <li>Run <code>cargo test</code> (the unique-id test guards duplicates), then try a dry run.</li>
+</ol>
+<h4>Add an artifact folder type</h4>
+<p>Append to <code>ARTIFACT_DIRS</code> with its marker file(s) in <b>lower case</b> (a test enforces this; discovery compares lower-cased sibling names).</p>
+<h4>Add a command</h4>
+<ol>
+  <li>Write an <code>async</code> fn in <code>commands.rs</code> returning <code>AppResult&lt;T&gt;</code>; use <code>blocking()</code> for anything that touches the disk or loops over a tree.</li>
+  <li>Register it in <code>generate_handler!</code> in <code>lib.rs</code>.</li>
+  <li>Add a typed wrapper in <code>api.ts</code> and any payload types in <code>types.ts</code>.</li>
+  <li>If it uses a plugin API, add the permission to <code>capabilities/default.json</code>.</li>
+</ol>
+<h4>Add or tweak a theme</h4>
+<p>Edit tokens in <code>theme.css</code>. For a third theme, add a <code>[data-theme="name"]</code> block and extend the <code>Theme</code> type in <code>theme.ts</code>.</p>
+<h4>Ship an always-elevated build</h4>
+<pre>$env:DISKMANAGER_REQUIRE_ADMIN = "1"; npm run tauri build</pre>
+<p><code>build.rs</code> re-runs when this variable changes.</p>
+
+<!-- ============================================================ -->
+<h2 id="testing">14. Testing</h2>
+<table>
+  <tr><th>Module</th><th>What is covered</th></tr>
+  <tr><td>scan::tree</td><td>Size/count aggregation, child ordering, <code>path_of</code>, missing root, cancellation.</td></tr>
+  <tr><td>scan::query</td><td>Case-insensitive search, subtree restriction, overflow folding, extension stats.</td></tr>
+  <tr><td>clean::rules</td><td>Unique ids, artifacts are Expert, lower-case markers.</td></tr>
+  <tr><td>clean::discover</td><td>Glob matching, unset variables, artifact detection honouring markers.</td></tr>
+  <tr><td>clean::safety</td><td>Component-boundary prefixes, drive roots, ancestors of critical folders, Windows allow-list, <code>..</code>, <code>\\?\</code> normalisation, symlink ancestry.</td></tr>
+  <tr><td>clean::delete</td><td>Dry run touches nothing, real run prunes only emptied dirs, artifact root removed, outside-root files rejected.</td></tr>
+  <tr><td>platform</td><td>System drive listed, recycle bin queryable.</td></tr>
+</table>
+<p>The symlink test creates a real directory symlink. On Windows that needs Developer Mode or an elevated shell; otherwise the assertion is skipped rather than failed.</p>
+
+<!-- ============================================================ -->
+<h2 id="trouble">15. Troubleshooting</h2>
+<table>
+  <tr><th>Symptom</th><th>Cause / fix</th></tr>
+  <tr><td><code>linker `link.exe` not found</code></td><td>VS Build Tools C++ workload missing. Install it and open a new terminal.</td></tr>
+  <tr><td>Error 740 when running <code>tauri dev</code></td><td><code>DISKMANAGER_REQUIRE_ADMIN</code> is set in your environment. Unset it, or run the terminal as administrator.</td></tr>
+  <tr><td>Test binary exits with <code>0xc0000139</code></td><td>The manifest isn't embedded; check that <code>build.rs</code> still emits the <code>/MANIFESTINPUT</code> link args.</td></tr>
+  <tr><td>"Backend unavailable" page</td><td>You opened the Vite URL in a normal browser. Use <code>npm run tauri dev</code>.</td></tr>
+  <tr><td>Rule shows "Not found"</td><td>None of its locations exist on this machine (e.g. browser not installed). That's expected.</td></tr>
+  <tr><td>Many "In use" failures</td><td>Close the owning app (browser, Explorer for thumbnails) or reboot, then clean again.</td></tr>
+  <tr><td>First <code>cargo test</code> run is very slow</td><td>Antivirus scanning the fresh test binary; later runs take well under a second.</td></tr>
+</table>
+</main>
+</div>
+</body>
+</html>
