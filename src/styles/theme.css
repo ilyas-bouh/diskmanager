@@ -1,6 +1,5 @@
 /*
- * Design tokens for both themes. Palettes are lifted from the two references in
- * assets/theme-inspiration/: dark = near-black cards over an amber glow with
+ * Design tokens for both themes. Dark = near-black cards over an amber glow with
  * green/yellow data accents; light = airy white cards on a cool grey backdrop
  * with an indigo primary, orange secondary and pastel KPI tints.
  * Components only ever use these variables, never raw colours.

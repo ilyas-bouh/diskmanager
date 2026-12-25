@@ -120,10 +120,11 @@
 
 <!-- ============================================================ -->
 <h2 id="overview">1. Overview</h2>
-<p>DiskManager is a Tauri 2 desktop app with two features:</p>
+<p>DiskManager is a Tauri 2 desktop app with three features:</p>
 <div class="grid2">
   <div class="card"><h4>Disk tree</h4><p>Walks a drive or folder in parallel and builds an in-memory size tree. The UI browses it one folder at a time through a treemap and a sortable table, with search, file-type stats and a list of unreadable paths.</p></div>
   <div class="card"><h4>Cleaner</h4><p>Evaluates a catalogue of rules (temp, caches, logs, dumps, update caches, package caches, recycle bin, project build output) into concrete file lists, shows totals per rule, and deletes the selected ones with a dry run, a safety guard and a per-file failure report.</p></div>
+  <div class="card"><h4>Memory</h4><p>Shows RAM load and, on request, asks Windows to give pages back: working sets, system file cache, modified list and standby list.</p></div>
 </div>
 <p>Design goals, in priority order:</p>
 <ol>
@@ -227,6 +228,7 @@ npm run tauri build        # release build + NSIS/MSI installers</pre>
   <tr><td><code>src/theme.ts</code></td><td>Theme persistence (<code>localStorage</code>), OS default on first run.</td></tr>
   <tr><td><code>src/views/visualizer.ts</code></td><td>Disk tree view: drives, scan lifecycle, breadcrumbs, treemap, tabs, search.</td></tr>
   <tr><td><code>src/views/cleaner.ts</code></td><td>Cleaner view: rules, selection, scan, confirm, dry run, report.</td></tr>
+  <tr><td><code>src/views/memory.ts</code></td><td>Memory view: live status (polled every 2 s while visible), area selection, result.</td></tr>
   <tr><td><code>src/components/treemap.ts</code></td><td>Squarified layout + DOM renderer with ResizeObserver.</td></tr>
   <tr><td><code>src/components/dialog.ts</code>, <code>toast.ts</code></td><td>Promise-based <code>&lt;dialog&gt;</code> confirm; transient notifications.</td></tr>
   <tr><td><code>src/styles/theme.css</code></td><td>All colour tokens for <code>[data-theme=dark|light]</code>.</td></tr>
@@ -236,12 +238,12 @@ npm run tauri build        # release build + NSIS/MSI installers</pre>
   <tr><td><code>src-tauri/src/scan/</code></td><td><code>tree.rs</code> builder, <code>query.rs</code> read-only views, <code>mod.rs</code> job + events.</td></tr>
   <tr><td><code>src-tauri/src/clean/</code></td><td><code>rules.rs</code>, <code>discover.rs</code>, <code>safety.rs</code>, <code>delete.rs</code>, <code>mod.rs</code> (job, run, report).</td></tr>
   <tr><td><code>src-tauri/src/platform.rs</code></td><td>Win32: elevation check/relaunch, drives, recycle bin; portable fallbacks.</td></tr>
+  <tr><td><code>src-tauri/src/memory.rs</code></td><td>RAM status and clearing (section 5.9).</td></tr>
   <tr><td><code>src-tauri/src/walk.rs</code></td><td>Dedicated rayon pool for all jwalk traversals.</td></tr>
   <tr><td><code>src-tauri/src/progress.rs</code></td><td>Event names, lock-free <code>Throttle</code>.</td></tr>
   <tr><td><code>src-tauri/src/error.rs</code></td><td><code>AppError</code>, <code>ErrorPayload</code>, <code>FailureKind</code>.</td></tr>
   <tr><td><code>src-tauri/build.rs</code>, <code>windows/app.manifest.in</code></td><td>Manifest embedding and the admin build switch.</td></tr>
   <tr><td><code>src-tauri/capabilities/default.json</code></td><td>Tauri permissions: core, <code>dialog:allow-open</code>, <code>opener:allow-reveal-item-in-dir</code>.</td></tr>
-  <tr><td><code>assets/theme-inspiration/</code></td><td>Reference images the themes were derived from.</td></tr>
 </table>
 
 <!-- ============================================================ -->
@@ -326,6 +328,16 @@ npm run tauri build        # release build + NSIS/MSI installers</pre>
   <li><b><code>progress::Throttle</code></b>: an atomic compare-exchange on "next allowed millisecond", so exactly one rayon worker per 120 ms gets to emit.</li>
   <li><b><code>AppError</code></b>: a <code>thiserror</code> enum, serialized manually as <code>{ kind, message }</code>. <code>ErrorPayload</code> is its cloneable twin for event payloads (<code>emit</code> needs <code>Clone</code>; <code>io::Error</code> isn't).</li>
 </ul>
+
+<h3 id="be-memory">5.9 Memory — <code>memory.rs</code></h3>
+<table>
+  <tr><th>Area</th><th>Call</th><th>Privilege</th></tr>
+  <tr><td><code>workingSets</code></td><td><code>EmptyWorkingSet</code> on each process that can be opened</td><td>None; without elevation most system processes are skipped.</td></tr>
+  <tr><td><code>systemCache</code></td><td><code>SetSystemFileCacheSize(-1, -1, 0)</code></td><td><code>SeIncreaseQuotaPrivilege</code></td></tr>
+  <tr><td><code>modifiedList</code></td><td><code>NtSetSystemInformation(80, 3)</code></td><td><code>SeProfileSingleProcessPrivilege</code></td></tr>
+  <tr><td><code>standbyList</code></td><td><code>NtSetSystemInformation(80, 4)</code></td><td><code>SeProfileSingleProcessPrivilege</code></td></tr>
+</table>
+<p>Areas run in the order above, so trimmed pages are flushed and purged afterwards. Each reports its own outcome and a failure does not stop the rest. <code>NtSetSystemInformation</code> is undocumented and declared by hand. Status comes from <code>GetPerformanceInfo</code>.</p>
 
 <!-- ============================================================ -->
 <h2 id="model">6. Data model</h2>
@@ -467,6 +479,8 @@ npm run tauri build        # release build + NSIS/MSI installers</pre>
   <tr><td><code>start_clean_scan</code></td><td><code>options {ruleIds?, artifactRoots}</code></td><td>job id</td><td>Clears older clean scans (only the newest is ever cleaned from).</td></tr>
   <tr><td><code>run_clean</code></td><td><code>request {scanId, ruleIds, dryRun, allowExpert}</code></td><td><code>CleanReport</code></td><td>Refuses Expert rules without <code>allowExpert</code>.</td></tr>
   <tr><td><code>relaunch_as_admin</code></td><td>–</td><td>–</td><td>UAC relaunch then exit. Refused in debug builds.</td></tr>
+  <tr><td><code>memory_status</code></td><td>–</td><td><code>MemoryStatus</code></td><td>Cheap; the Memory view polls it.</td></tr>
+  <tr><td><code>clear_memory</code></td><td><code>areas: MemoryArea[]</code></td><td><code>MemoryClearReport</code></td><td>Runs in <code>spawn_blocking</code>. Rejects an empty list.</td></tr>
 </table>
 <table>
   <tr><th>Event</th><th>Payload</th><th>Cadence</th></tr>
@@ -693,6 +707,7 @@ npm run tauri build        # release build + NSIS/MSI installers</pre>
   <tr><td>clean::safety</td><td>Component-boundary prefixes, drive roots, ancestors of critical folders, Windows allow-list, <code>..</code>, <code>\\?\</code> normalisation, symlink ancestry.</td></tr>
   <tr><td>clean::delete</td><td>Dry run touches nothing, real run prunes only emptied dirs, artifact root removed, outside-root files rejected.</td></tr>
   <tr><td>platform</td><td>System drive listed, recycle bin queryable.</td></tr>
+  <tr><td>memory</td><td>Plausible status, empty request rejected, own process trimmed, admin areas refused without elevation. A whole-machine trim is <code>#[ignore]</code>d.</td></tr>
 </table>
 <p>The symlink test creates a real directory symlink. On Windows that needs Developer Mode or an elevated shell; otherwise the assertion is skipped rather than failed.</p>
 
