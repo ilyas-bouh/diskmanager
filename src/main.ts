@@ -1,12 +1,15 @@
 import { api, errorMessage } from "./api";
 import { toast } from "./components/toast";
-import { $, h, icon, setChildren } from "./dom";
+import { $, h, icon, setChildren, type IconName } from "./dom";
 import { currentTheme, initTheme, toggleTheme } from "./theme";
 import type { AppInfo } from "./types";
 import { CleanerView } from "./views/cleaner";
+import { MemoryView } from "./views/memory";
 import { VisualizerView } from "./views/visualizer";
 
-type ViewName = "tree" | "clean";
+type ViewName = "tree" | "clean" | "memory";
+
+const NAV_ICON: Record<ViewName, IconName> = { tree: "tree", clean: "broom", memory: "chip" };
 
 function renderThemeButton(): void {
   const btn = $("#theme-toggle");
@@ -55,18 +58,22 @@ async function boot(): Promise<void> {
   const views = $("#views");
   const tree = new VisualizerView();
   const clean = new CleanerView(info);
-  views.append(tree.el, clean.el);
+  const memory = new MemoryView(info);
+  views.append(tree.el, clean.el, memory.el);
 
   const show = (name: ViewName): void => {
     tree.el.hidden = name !== "tree";
     clean.el.hidden = name !== "clean";
+    memory.el.hidden = name !== "memory";
+    if (name === "memory") void memory.refresh();
     for (const b of document.querySelectorAll<HTMLButtonElement>(".nav-item")) {
       b.classList.toggle("active", b.dataset.target === name);
     }
   };
   for (const b of document.querySelectorAll<HTMLButtonElement>(".nav-item")) {
-    b.prepend(icon(b.dataset.target === "clean" ? "broom" : "tree", 18));
-    b.addEventListener("click", () => show(b.dataset.target === "clean" ? "clean" : "tree"));
+    const name = b.dataset.target as ViewName;
+    b.prepend(icon(NAV_ICON[name], 18));
+    b.addEventListener("click", () => show(name));
   }
 }
 

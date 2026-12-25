@@ -13,6 +13,7 @@ use tauri::{AppHandle, State};
 use crate::{
     clean::{self, rules::RuleInfo, CleanReport, CleanRequest, CleanScanOptions},
     error::{AppError, AppResult},
+    memory::{self, MemoryArea, MemoryClearReport, MemoryStatus},
     platform::{self, DriveInfo},
     scan::{
         self,
@@ -157,6 +158,17 @@ pub async fn run_clean(
     let result = blocking(move || clean::run(&app2, job_id, &scan, &request, &cancel)).await;
     state.finish_job(job_id);
     result
+}
+
+#[tauri::command]
+pub async fn memory_status() -> AppResult<MemoryStatus> {
+    memory::status()
+}
+
+#[tauri::command]
+pub async fn clear_memory(areas: Vec<MemoryArea>) -> AppResult<MemoryClearReport> {
+    // Flushing the modified list waits on disk writes.
+    blocking(move || memory::clear(&areas)).await
 }
 
 /// Restarts the app elevated through UAC and quits this instance.

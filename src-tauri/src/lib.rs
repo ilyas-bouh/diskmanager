@@ -1,6 +1,7 @@
 mod clean;
 mod commands;
 mod error;
+mod memory;
 mod platform;
 mod progress;
 mod scan;
@@ -24,6 +25,8 @@ pub fn run() {
             commands::clean_rules,
             commands::start_clean_scan,
             commands::run_clean,
+            commands::memory_status,
+            commands::clear_memory,
             commands::relaunch_as_admin,
         ])
         .run(tauri::generate_context!())

@@ -15,6 +15,9 @@ import type {
   DirListing,
   DriveInfo,
   ExtensionStat,
+  MemoryArea,
+  MemoryClearReport,
+  MemoryStatus,
   NodeId,
   RuleInfo,
   SearchHit,
@@ -86,6 +89,9 @@ export const api = {
   cleanRules: () => call<RuleInfo[]>("clean_rules"),
   startCleanScan: (options: CleanScanOptions) => call<number>("start_clean_scan", { options }),
   runClean: (request: CleanRequest) => call<CleanReport>("run_clean", { request }),
+
+  memoryStatus: () => call<MemoryStatus>("memory_status"),
+  clearMemory: (areas: MemoryArea[]) => call<MemoryClearReport>("clear_memory", { areas }),
 
   relaunchAsAdmin: () => call<void>("relaunch_as_admin"),
 };

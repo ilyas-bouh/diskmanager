@@ -1,5 +1,5 @@
 // Mirrors of the serialized Rust types (serde camelCase). Keep in sync with
-// src-tauri/src/{scan,clean,platform,commands}.rs.
+// src-tauri/src/{scan,clean,memory,platform,commands}.rs.
 
 export type NodeId = number;
 
@@ -211,4 +211,28 @@ export interface CleanProgress {
   bytes: number;
   failed: number;
   dryRun: boolean;
+}
+
+export type MemoryArea = "workingSets" | "systemCache" | "modifiedList" | "standbyList";
+
+export interface MemoryStatus {
+  total: number;
+  available: number;
+  cached: number;
+  committed: number;
+  commitLimit: number;
+  processes: number;
+}
+
+export interface AreaOutcome {
+  area: MemoryArea;
+  ok: boolean;
+  message: string;
+}
+
+export interface MemoryClearReport {
+  before: MemoryStatus;
+  after: MemoryStatus;
+  outcomes: AreaOutcome[];
+  elapsedMs: number;
 }
