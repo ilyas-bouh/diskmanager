@@ -1,121 +1,147 @@
 /*
- * Design tokens for both themes. Dark = near-black cards over an amber glow with
- * green/yellow data accents; light = airy white cards on a cool grey backdrop
- * with an indigo primary, orange secondary and pastel KPI tints.
+ * Design tokens for both themes. Light is the design itself: a flowing
+ * lilac-to-peach header, a white sheet, near-black ink and plum accents.
+ * Dark is the same language on night colours.
  * Components only ever use these variables, never raw colours.
  */
 
+/* Only the Latin cut is shipped, to keep the program small. Other alphabets
+   (in file names, for instance) fall back to the system font. */
+@font-face {
+  font-family: "Inter Tight Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../node_modules/@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2") format("woff2-variations");
+}
+
 :root {
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 16px;
-  --font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --radius-sm: 9px;
+  --radius: 11px;
+  --radius-lg: 18px;
+  --radius-sheet: 21px;
+  --font: "Inter Tight Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --spring: cubic-bezier(0.2, 1.4, 0.4, 1);
+  --peach: #ecbd9b;
 }
 
-/* ---------- Dark: "Costs" reference ---------- */
 :root,
-[data-theme="dark"] {
-  color-scheme: dark;
-
-  --bg: #0e0e0e;
-  --bg-glow: radial-gradient(1200px 700px at 100% -10%, rgba(196, 147, 18, 0.32), rgba(64, 39, 9, 0.18) 45%, transparent 70%),
-    radial-gradient(900px 600px at 90% 110%, rgba(196, 147, 18, 0.12), transparent 60%);
-  --sidebar: rgba(5, 5, 5, 0.72);
-  --surface: #050505;
-  --surface-2: #111110;
-  --surface-3: #1c1814; /* warm table header from the reference */
-  --surface-hover: #181614;
-  --border: #2a2622;
-  --border-strong: #3b352e;
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-
-  --text: #f5f4f2;
-  --text-muted: #a39e96;
-  --text-faint: #6d675f;
-
-  --accent: #22c38e; /* "Actual" series */
-  --accent-contrast: #04140e;
-  --accent-soft: rgba(34, 195, 142, 0.14);
-  --accent-2: #f8d04e; /* "Goal" line + active tab underline */
-  --accent-2-soft: rgba(248, 208, 78, 0.14);
-  --danger: #e0457b; /* the down-arrow in the tooltip */
-  --danger-soft: rgba(224, 69, 123, 0.14);
-  --warn: #f2a93b;
-  --warn-soft: rgba(242, 169, 59, 0.14);
-  --info: #6aa8ff;
-
-  --popover-bg: #fbfbfb;
-  --popover-text: #111;
-
-  --tint-a: linear-gradient(160deg, rgba(34, 195, 142, 0.12), rgba(34, 195, 142, 0.02));
-  --tint-b: linear-gradient(160deg, rgba(248, 208, 78, 0.12), rgba(248, 208, 78, 0.02));
-  --tint-c: linear-gradient(160deg, rgba(242, 169, 59, 0.12), rgba(242, 169, 59, 0.02));
-  --tint-d: linear-gradient(160deg, rgba(224, 69, 123, 0.12), rgba(224, 69, 123, 0.02));
-
-  /* Treemap folder tiles: muted, warm-leaning so labels stay legible. */
-  --tm-0: #178a65;
-  --tm-1: #a8861f;
-  --tm-2: #2c6e5b;
-  --tm-3: #9a5a22;
-  --tm-4: #2a5f7a;
-  --tm-5: #7d6a2d;
-  --tm-6: #1f7a70;
-  --tm-7: #8d4a5f;
-  --tm-file: #2b2824;
-  --tm-muted: #171615;
-  --tm-text: #f7f5f0;
-}
-
-/* ---------- Light: "Analytics dashboard" reference ---------- */
 [data-theme="light"] {
   color-scheme: light;
 
-  --bg: #dee1e7;
-  --bg-glow: none;
-  --sidebar: #fafbff;
+  --hero-1: #c3a8db;
+  --hero-2: #ceb2d5;
+  --hero-3: #dfc3d2;
+  --hero-4: #f1d5d0;
+  --hero-5: #f8dccc;
+
   --surface: #ffffff;
-  --surface-2: #f7f8fc;
-  --surface-3: #f2f3f8;
-  --surface-hover: #f4f2ff;
-  --border: #eceef4;
-  --border-strong: #dcdfe8;
-  --shadow: 0 18px 50px rgba(37, 39, 74, 0.08);
+  --surface-2: #f4f3f4;
+  --surface-3: #f1ebf2;
+  --surface-hover: #f8f5f9;
+  --border: #efedef;
+  --border-strong: #dcd9dc;
+  --shadow: 0 10px 30px rgba(70, 35, 72, 0.14);
 
-  --text: #1b1b2f;
-  --text-muted: #80869a;
-  --text-faint: #aab0c0;
+  --text: #0c0a0c;
+  --text-muted: #6f6b6f;
+  --text-faint: #8f8b8f;
+  --hero-muted: #3c2f41;
 
-  --accent: #4f3cc9; /* active nav + brand */
-  --accent-contrast: #ffffff;
-  --accent-soft: #efecff;
-  --accent-2: #f5a25d; /* orange ring / bars */
-  --accent-2-soft: #fff2e6;
-  --danger: #ef5d5d;
-  --danger-soft: #ffeeef;
-  --warn: #f0a340;
-  --warn-soft: #fff5e6;
-  --info: #4f8ef7;
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.3));
+  --glass-line: rgba(255, 255, 255, 0.35);
+  --glass-button: rgba(110, 70, 60, 0.16);
+  --glass-button-hover: rgba(110, 70, 60, 0.26);
+  --chrome: #ffffff;
+  --dock: rgba(238, 237, 238, 0.95);
 
-  --popover-bg: #1b1b2f;
-  --popover-text: #fff;
+  --accent: #6a3a6c;
+  --accent-soft: rgba(106, 58, 108, 0.12);
+  --night: linear-gradient(180deg, #211e21 30%, #33263a 62%, #74487a 100%);
+  --night-contrast: #ffffff;
+  --green: #0b7a52;
+  --green-soft: rgba(56, 190, 138, 0.26);
+  --danger: #a3175f;
+  --danger-soft: rgba(163, 23, 95, 0.1);
+  --warn: #9a5a22;
+  --warn-soft: rgba(236, 189, 155, 0.3);
+  --figure: linear-gradient(180deg, #a3175f 12%, #5a0d38 52%, #1b050d 92%);
+  --tick-rest: rgba(255, 255, 255, 0.35);
+  --tick-lit: #ffffff;
+  --needle: #0d0a0d;
+  --needle-text: #ffffff;
 
-  /* Pastel KPI cards from the reference header row. */
-  --tint-a: #effcfa;
-  --tint-b: #ffeff0;
-  --tint-c: #f3ebff;
-  --tint-d: #fdf2ee;
+  --tint-a: #f4eef6;
+  --tint-b: #edf8f3;
+  --tint-c: #fcf2ea;
+  --tint-d: #faeef4;
 
-  --tm-0: #5b48d6;
-  --tm-1: #f29a4e;
-  --tm-2: #2eb79a;
-  --tm-3: #e8678a;
-  --tm-4: #8a74f0;
-  --tm-5: #e9b23f;
-  --tm-6: #4f9de8;
-  --tm-7: #b26ce8;
-  --tm-file: #c9cddb;
-  --tm-muted: #eceef4;
+  /* Treemap folder tiles: the ring's plum ramp, dark enough for white text. */
+  --tm-0: #5b2966;
+  --tm-1: #925b89;
+  --tm-2: #a9566f;
+  --tm-3: #6b579a;
+  --tm-4: #7d4a70;
+  --tm-5: #a2674b;
+  --tm-6: #6a3a6c;
+  --tm-7: #8a6a87;
+  --tm-file: #e6dee8;
+  --tm-muted: #f4f3f4;
   --tm-text: #ffffff;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --hero-1: #3b2a55;
+  --hero-2: #412c52;
+  --hero-3: #49304c;
+  --hero-4: #4d3444;
+  --hero-5: #4a343c;
+
+  --surface: #171517;
+  --surface-2: #232023;
+  --surface-3: #2e2732;
+  --surface-hover: #221f23;
+  --border: #2b282b;
+  --border-strong: #433e43;
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+
+  --text: #f6f4f6;
+  --text-muted: #aaa4aa;
+  --text-faint: #7d777d;
+  --hero-muted: #d9cce0;
+
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.07));
+  --glass-line: rgba(255, 255, 255, 0.12);
+  --glass-button: rgba(255, 255, 255, 0.12);
+  --glass-button-hover: rgba(255, 255, 255, 0.2);
+  --chrome: #2a262a;
+  --dock: rgba(48, 44, 49, 0.95);
+
+  --accent: #c795cb;
+  --accent-soft: rgba(199, 149, 203, 0.18);
+  --night: linear-gradient(180deg, #ffffff 30%, #ecdcf0 100%);
+  --night-contrast: #171117;
+  --green: #52d3a0;
+  --green-soft: rgba(56, 190, 138, 0.18);
+  --danger: #e56aa6;
+  --danger-soft: rgba(229, 106, 166, 0.14);
+  --warn: #ecbd9b;
+  --warn-soft: rgba(236, 189, 155, 0.14);
+  --figure: linear-gradient(180deg, #ffd9ea 12%, #f2b7da 52%, #d995d0 92%);
+  --tick-rest: rgba(255, 255, 255, 0.14);
+  --tick-lit: #ead9ff;
+  --needle: #f6f4f6;
+  --needle-text: #171517;
+
+  --tint-a: #252028;
+  --tint-b: #1c2420;
+  --tint-c: #27211d;
+  --tint-d: #271e23;
+
+  --tm-file: #3a343d;
+  --tm-muted: #232023;
 }

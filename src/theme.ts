@@ -2,10 +2,6 @@ export type Theme = "dark" | "light";
 
 const KEY = "diskmanager.theme";
 
-function systemTheme(): Theme {
-  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-}
-
 export function currentTheme(): Theme {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
@@ -18,7 +14,7 @@ export function applyTheme(theme: Theme): void {
 
 export function initTheme(): Theme {
   const saved = localStorage.getItem(KEY);
-  const theme: Theme = saved === "light" || saved === "dark" ? saved : systemTheme();
+  const theme: Theme = saved === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = theme;
   return theme;
 }

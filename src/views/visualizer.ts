@@ -44,22 +44,20 @@ export class VisualizerView {
       { class: "view", "data-view": "tree" },
       h(
         "header",
-        { class: "view-head" },
-        h(
-          "div",
-          {},
-          h("h1", { text: "Disk tree" }),
-          h("p", {
-            class: "lede",
-            text: "Scan a drive or folder to see where the space goes. Click a tile or row to drill in.",
-          }),
-        ),
+        { class: "hero" },
+        h("p", {
+          class: "lede",
+          text: "Scan a drive or folder to see where the space goes. Click a tile or row to drill in.",
+        }),
+        h("div", { class: "drives", id: "tree-drives" }),
       ),
+      h(
+        "div",
+        { class: "sheet" },
       h(
         "div",
         { class: "card source-card" },
         h("div", { class: "card-title" }, h("h2", { text: "Source" })),
-        h("div", { class: "drives", id: "tree-drives" }),
         h(
           "div",
           { class: "source-actions" },
@@ -124,6 +122,7 @@ export class VisualizerView {
         ),
         h("div", { class: "tab-panel", id: "tree-panel" }),
       ),
+      ),
     );
 
     this.treemap = new Treemap($("#tree-map", this.el), {
@@ -182,19 +181,16 @@ export class VisualizerView {
   private driveChip(d: DriveInfo): HTMLElement {
     const used = d.total !== null && d.free !== null ? d.total - d.free : null;
     const ratio = used !== null && d.total ? used / d.total : 0;
+    const known = d.total !== null && d.free !== null;
     const chip = h(
       "button",
       { class: "drive", type: "button", title: d.path },
-      h("span", { class: "drive-icon" }, icon("drive", 18)),
-      h(
-        "span",
-        { class: "drive-text" },
-        h("strong", { text: d.label ? `${d.label} (${d.path.replace(/\\$/, "")})` : d.path }),
-        h("small", {
-          text: d.total !== null && d.free !== null ? `${bytes(d.free)} free of ${bytes(d.total)}` : d.kind,
-        }),
-        h("span", { class: `meter ${ratio > 0.9 ? "meter-danger" : ratio > 0.75 ? "meter-warn" : ""}` }, h("span", { style: `width:${(ratio * 100).toFixed(1)}%` })),
-      ),
+      h("span", { class: "art" }, icon("drive", 24)),
+      h("span", { class: "drive-name", text: d.label ? `${d.label} (${d.path.replace(/\\$/, "")})` : d.path }),
+      h("strong", { class: "drive-amount", text: d.free !== null ? `${bytes(d.free)} free` : d.kind }),
+      h("small", { text: known ? `of ${bytes(d.total ?? 0)}` : "size unknown" }),
+      h("span", { class: `meter ${ratio > 0.9 ? "meter-danger" : ratio > 0.75 ? "meter-warn" : ""}` }, h("span", { style: `width:${(ratio * 100).toFixed(1)}%` })),
+      h("span", { class: "drive-action", text: "Scan" }),
     );
     chip.addEventListener("click", () => {
       ($("#tree-path", this.el) as HTMLInputElement).value = d.path;

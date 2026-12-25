@@ -2,6 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 
 import { api, errorMessage, EVENTS, on } from "../api";
 import { confirmDialog } from "../components/dialog";
+import { Gauge } from "../components/gauge";
 import { toast } from "../components/toast";
 import { $, clear, h, icon, setChildren } from "../dom";
 import { bytes, count, duration, middleEllipsis } from "../format";
@@ -52,6 +53,7 @@ export class CleanerView {
   private lastScanId: number | null = null;
   private cleaning = false;
   private cleanJob: number | null = null;
+  private gauge = new Gauge({ fill: null, badge: "", caption: "Recoverable", value: "—" });
 
   constructor(private info: AppInfo) {
     this.el = h(
@@ -59,19 +61,19 @@ export class CleanerView {
       { class: "view", "data-view": "clean", hidden: true },
       h(
         "header",
-        { class: "view-head" },
-        h(
-          "div",
-          {},
-          h("h1", { text: "Cleaner" }),
-          h("p", {
-            class: "lede",
-            text: "Find temporary files, caches and leftovers that are safe to remove. Nothing is deleted until you review and confirm.",
-          }),
-        ),
-        h("div", { class: "head-actions" }, h("button", { class: "btn btn-primary", id: "clean-scan", type: "button" }, icon("search", 16), "Scan for junk")),
+        { class: "hero" },
+        h("p", {
+          class: "lede",
+          text: "Find temporary files, caches and leftovers that are safe to remove. Nothing is deleted until you review and confirm.",
+        }),
+        this.gauge.el,
       ),
+      h(
+        "div",
+        { class: "sheet" },
+      h("div", { class: "card-title" }, h("h2", { text: "Junk files" }), h("button", { class: "btn btn-primary", id: "clean-scan", type: "button" }, icon("search", 16), "Scan for junk")),
       h("div", { class: "banner", id: "clean-elevation", hidden: true }),
+      h("div", { class: "stats", id: "clean-totals" }),
       h(
         "div",
         { class: "card" },
@@ -89,7 +91,6 @@ export class CleanerView {
         h("div", { class: "progress-head" }, h("div", { class: "spinner" }), h("strong", { id: "clean-progress-title", text: "Scanning…" }), h("span", { class: "muted", id: "clean-progress-detail" }), h("button", { class: "btn btn-ghost btn-sm", id: "clean-cancel", type: "button" }, icon("stop", 14), "Stop")),
         h("div", { class: "determinate" }, h("span", { id: "clean-progress-bar" })),
       ),
-      h("div", { class: "stats", id: "clean-totals" }),
       h("div", { class: "card rules-card", id: "clean-rules" }),
       h(
         "div",
@@ -100,6 +101,7 @@ export class CleanerView {
         h("button", { class: "btn btn-danger", id: "clean-run", type: "button" }, icon("broom", 16), "Clean selected"),
       ),
       h("div", { class: "card report-card", id: "clean-report", hidden: true }),
+      ),
     );
 
     this.bind();
@@ -327,9 +329,20 @@ export class CleanerView {
     const sel = this.selectedSummaries();
     bar.hidden = this.summaries.size === 0 || this.scanJob !== null;
     const total = sel.reduce((a, s) => a + s.bytes, 0);
+    this.renderGauge(total);
     $("#clean-selection", this.el).replaceChildren(h("strong", { text: bytes(total) }), ` selected in ${sel.length} ${sel.length === 1 ? "rule" : "rules"}`);
     ($("#clean-run", this.el) as HTMLButtonElement).disabled = sel.length === 0 || this.cleaning;
     ($("#clean-dry", this.el) as HTMLButtonElement).disabled = sel.length === 0 || this.cleaning;
+  }
+
+  /** The dial shows how much of what was found is ticked for cleaning. */
+  private renderGauge(selected: number): void {
+    const found = [...this.summaries.values()].reduce((a, s) => a + s.bytes, 0);
+    this.gauge.set(
+      this.summaries.size === 0
+        ? { fill: null, badge: "", caption: "Recoverable", value: "—" }
+        : { fill: found ? selected / found : 0, badge: bytes(selected), caption: "Recoverable", value: bytes(found) },
+    );
   }
 
   private async clean(dryRun: boolean): Promise<void> {

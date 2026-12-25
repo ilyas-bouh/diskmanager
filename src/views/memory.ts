@@ -1,4 +1,5 @@
 import { api, errorMessage } from "../api";
+import { Gauge } from "../components/gauge";
 import { toast } from "../components/toast";
 import { $, h, icon, setChildren } from "../dom";
 import { bytes, count, duration, percent } from "../format";
@@ -52,6 +53,7 @@ export class MemoryView {
 
   private selected = new Set<MemoryArea>();
   private clearing = false;
+  private gauge = new Gauge({ fill: null, badge: "", caption: "Installed memory", value: "—" });
 
   constructor(private info: AppInfo) {
     this.el = h(
@@ -59,17 +61,16 @@ export class MemoryView {
       { class: "view", "data-view": "memory", hidden: true },
       h(
         "header",
-        { class: "view-head" },
-        h(
-          "div",
-          {},
-          h("h1", { text: "Memory" }),
-          h("p", {
-            class: "lede",
-            text: "See how much RAM is in use and free some up. No files are deleted and no programs are closed.",
-          }),
-        ),
+        { class: "hero" },
+        h("p", {
+          class: "lede",
+          text: "See how much RAM is in use and free some up. No files are deleted and no programs are closed.",
+        }),
+        this.gauge.el,
       ),
+      h(
+        "div",
+        { class: "sheet" },
       h("div", { class: "banner", id: "memory-elevation", hidden: true }),
       h("div", { class: "stats", id: "memory-totals" }),
       h("div", { class: "card", id: "memory-usage" }),
@@ -82,6 +83,7 @@ export class MemoryView {
         h("button", { class: "btn btn-primary", id: "memory-clear", type: "button" }, icon("broom", 16), "Clear RAM"),
       ),
       h("div", { class: "card report-card", id: "memory-report", hidden: true }),
+      ),
     );
 
     for (const a of AREAS) if (a.preselect && (!a.needsAdmin || info.elevated)) this.selected.add(a.id);
@@ -129,6 +131,7 @@ export class MemoryView {
   private renderStatus(s: MemoryStatus): void {
     const used = s.total - s.available;
     const ratio = s.total ? used / s.total : 0;
+    this.gauge.set({ fill: ratio, badge: bytes(used), caption: "Installed memory", value: bytes(s.total) });
     $("#memory-totals", this.el).replaceChildren(
       tile("In use", bytes(used), `${percent(used, s.total)} of RAM`, "tint-a"),
       tile("Available", bytes(s.available), "ready for programs", "tint-b"),
