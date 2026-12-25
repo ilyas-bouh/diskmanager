@@ -31,7 +31,13 @@ A small, fast Windows desktop app built with Tauri 2, Rust and TypeScript.
 
 ## 1. Install
 
-DiskManager runs on **Windows 10 (21H2 or newer) and Windows 11**. It is built from source:
+DiskManager runs on **Windows 10 (21H2 or newer) and Windows 11**.
+
+**Download:** get the installer from the [Releases page](https://github.com/ilyas-bouh/diskmanager/releases). See the [code signing policy](#code-signing-policy).
+
+**Uninstall:** open Windows **Settings** → **Apps**, pick **DiskManager**, then **Uninstall**.
+
+To build it from source instead:
 
 ```powershell
 git clone https://github.com/ilyas-bouh/diskmanager.git
@@ -46,11 +52,12 @@ The installers (`.exe` and `.msi`) appear in `src-tauri/target/release/bundle/`.
 
 | Where | What it is |
 | --- | --- |
-| **Disk tree** (sidebar) | Shows what is using space on a drive or in a folder. |
-| **Cleaner** (sidebar) | Removes temporary files, caches and leftovers. |
-| **Memory** (sidebar) | Shows RAM use and frees memory. |
-| Sun / moon button (top right) | Switches between the dark and light themes. Your choice is remembered. |
-| Badge (bottom left) | Says whether you are a standard user or an administrator. |
+| **Disk tree** (bottom bar) | Shows what is using space on a drive or in a folder. |
+| **Cleaner** (bottom bar) | Removes temporary files, caches and leftovers. |
+| **Memory** (bottom bar) | Shows RAM use and frees memory. |
+| Round dark button (middle of the bottom bar) | Runs the main action of the open page: scan, scan for junk, or clear RAM. |
+| Sun / moon button (bottom bar) | Switches between the dark and light themes. Your choice is remembered. |
+| Name and shield (top corners) | The top left says whether you are a standard user or an administrator. The shield button restarts as administrator. |
 
 Both themes show the same things:
 
@@ -138,7 +145,7 @@ The result shows available memory before and after.
 
 Without administrator rights, some cleaner rules, some folders and most memory options are limited. To get them:
 
-- **In the app:** press **Elevate** in the sidebar, or **Restart as administrator**, and accept the Windows prompt.
+- **In the app:** press the shield button (top right), or **Restart as administrator**, and accept the Windows prompt.
 - **Always:** build an installer that starts elevated.
   ```powershell
   $env:DISKMANAGER_REQUIRE_ADMIN = "1"; npm run tauri build
@@ -162,7 +169,7 @@ Temporary files and logs that were changed recently are also skipped, so install
 | Files "in use" after cleaning | Close the program that holds them, or restart the PC, then clean again. |
 | Memory options greyed out | Restart as administrator. |
 | Little memory gained | Expected when most RAM is already available. |
-| The **Elevate** button is disabled | You are on a development build. Start the terminal as administrator instead. |
+| The shield button is disabled | You are on a development build. Start the terminal as administrator instead. |
 
 ---
 
@@ -234,6 +241,19 @@ The full walkthrough, with UML diagrams, is in [`docs/dev-notes.html`](docs/dev-
 └─ docs/                      Developer guide and screenshots
 ```
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+*Status: current installers are not signed yet.*
+
+| Role | Members |
+| --- | --- |
+| Committers and reviewers | [ilyas-bouh](https://github.com/ilyas-bouh) |
+| Approvers | [ilyas-bouh](https://github.com/ilyas-bouh) |
+
+**Privacy:** This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
 ## License
 
-MIT
+[MIT](LICENSE)

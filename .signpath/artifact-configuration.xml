@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paste this into the SignPath project's artifact configuration.
+     SignPath reads it from its own website, not from this file. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="DiskManager_*_x64-setup.exe" product-name="DiskManager" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <msi-file path="DiskManager_*.msi">
+      <authenticode-sign />
+    </msi-file>
+  </zip-file>
+</artifact-configuration>

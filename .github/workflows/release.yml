@@ -1,0 +1,72 @@
+name: Release
+
+# Push a tag such as v0.1.0 to build the installers and create a draft release.
+# The installers are signed once SIGNPATH_ORGANIZATION_ID is set as a repository
+# variable. Until then the draft holds unsigned installers.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    # SignPath only accepts builds from GitHub-hosted runners.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run tauri build
+
+      - name: Collect installers
+        id: collect
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+            throw "Tag $env:GITHUB_REF_NAME does not match version $version in tauri.conf.json"
+          }
+          New-Item -ItemType Directory dist-installers | Out-Null
+          Copy-Item src-tauri/target/release/bundle/nsis/*.exe dist-installers
+          Copy-Item src-tauri/target/release/bundle/msi/*.msi dist-installers
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Upload unsigned installers
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installers
+          path: dist-installers/*
+
+      - name: Sign with SignPath
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: diskmanager
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          # Each release is approved by hand in SignPath, so wait up to an hour.
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist-installers
+          parameters: |
+            version: ${{ toJSON(steps.collect.outputs.version) }}
+
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = (Get-ChildItem dist-installers -File).FullName
+          gh release create $env:GITHUB_REF_NAME $files --draft --title $env:GITHUB_REF_NAME --generate-notes --notes "[Code signing policy](https://github.com/$env:GITHUB_REPOSITORY#code-signing-policy)"
